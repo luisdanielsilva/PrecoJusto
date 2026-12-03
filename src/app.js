@@ -1,9 +1,10 @@
 const express = require('express');
 const { version } = require('../package.json');
 
-function createApp() {
+function createApp({ db } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.locals.db = db;
 
   app.get('/health', (req, res) => {
     res.json({ ok: true, version });
