@@ -1,0 +1,18 @@
+{
+  "name": "precojusto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Preços: grocery price tracker (PWA + backend)",
+  "license": "MIT",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}
