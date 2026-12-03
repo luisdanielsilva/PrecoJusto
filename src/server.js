@@ -1,18 +1,23 @@
 const { loadConfig } = require('./config');
 const { createApp } = require('./app');
+const { openDb, migrate } = require('./db');
 
 let config;
+let db;
 try {
   config = loadConfig();
+  db = openDb();
+  const applied = migrate(db);
+  if (applied.length) console.log(`Preços: applied migrations ${applied.join(', ')}`);
 } catch (err) {
   console.error(`Preços: ${err.message}`);
   process.exit(1);
 }
 
-const server = createApp().listen(config.port, config.host, () => {
+const server = createApp({ db }).listen(config.port, config.host, () => {
   console.log(`Preços listening on http://${config.host}:${config.port}`);
 });
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
-  process.on(signal, () => server.close(() => process.exit(0)));
+  process.on(signal, () => server.close(() => { db.close(); process.exit(0); }));
 }
