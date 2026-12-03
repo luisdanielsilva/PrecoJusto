@@ -1,0 +1,14 @@
+# User-level unit (systemctl --user). Needs once: sudo loginctl enable-linger deploy
+[Unit]
+Description=Preços app server
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env src/server.js
+Environment=NODE_ENV=production
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
