@@ -1,0 +1,22 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { createApp } = require('../src/app');
+const pkg = require('../package.json');
+
+test('GET /health answers ok with the package version', async (t) => {
+  const server = createApp().listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await new Promise((resolve) => server.once('listening', resolve));
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/health`);
+  assert.strictEqual(res.status, 200);
+  assert.deepStrictEqual(await res.json(), { ok: true, version: pkg.version });
+});
+
+test('unknown paths answer 404 as JSON', async (t) => {
+  const server = createApp().listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await new Promise((resolve) => server.once('listening', resolve));
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/nope`);
+  assert.strictEqual(res.status, 404);
+  assert.deepStrictEqual(await res.json(), { error: 'not_found' });
+});
