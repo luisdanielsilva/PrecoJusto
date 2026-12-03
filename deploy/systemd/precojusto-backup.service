@@ -1,0 +1,7 @@
+[Unit]
+Description=Preços nightly database backup
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/backup.js
