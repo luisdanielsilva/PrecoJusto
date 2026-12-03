@@ -37,6 +37,7 @@ echo "deploying ${new:0:7} (was ${prev:0:7})"
 npm ci -q --omit=dev || rollback "npm ci"
 npm test >/tmp/precojusto-deploy-test.log 2>&1 || { tail -20 /tmp/precojusto-deploy-test.log >&2; rollback "tests"; }
 if [ -f scripts/backup.js ]; then node --env-file-if-exists=.env scripts/backup.js || rollback "backup"; fi
+scripts/install-units.sh >/dev/null 2>&1 || rollback "install units"
 systemctl --user restart "$SERVICE" || rollback "restart"
 healthy || rollback "health check"
 echo "deployed ${new:0:7}: $(curl -s "http://127.0.0.1:$port/health")"
