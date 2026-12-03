@@ -1,0 +1,49 @@
+# This repository is PUBLIC. Everything below stays on the machine.
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+credentials*.json
+token*.json
+
+# Claude Code / MCP config — holds the Cesta MCP address and local permissions
+.mcp.json
+.claude/settings.local.json
+
+# Databases (real prices, accounts, purchases)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/
+backups/
+
+# User uploads: receipt, product and store photos
+uploads/
+photos/
+receipts/
+
+# Logs and runtime files
+*.log
+logs/
+*.lock
+*.pid
+
+# Dependencies and build output
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
