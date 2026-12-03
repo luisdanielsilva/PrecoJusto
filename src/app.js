@@ -13,6 +13,16 @@ function createApp({ db } = {}) {
 
   app.use(express.static(path.join(__dirname, '..', 'public'), { index: 'index.html' }));
 
+  // Browser builds of npm packages, served from node_modules (no CDN: the app must work offline).
+  const vendor = {
+    'zxing-browser.min.js': require.resolve('@zxing/browser/umd/zxing-browser.min.js'),
+  };
+  app.get('/vendor/:file', (req, res, next) => {
+    const file = vendor[req.params.file];
+    if (!file) return next();
+    res.type('application/javascript').sendFile(file, { maxAge: '7d' });
+  });
+
   app.use((req, res) => {
     res.status(404).json({ error: 'not_found' });
   });

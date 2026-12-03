@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Teste de leitura</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #fff; --fg: #1a1a1a; --muted: #666; --ok: #0a7d32; --err: #b3261e; --card: #f2f2f2; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #111; --fg: #f2f2f2; --muted: #9a9a9a; --ok: #5fd38a; --err: #ff8a80; --card: #1e1e1e; } }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 16px; }
+    h1 { font-size: 1.3rem; margin: 0 0 12px; }
+    video { width: 100%; max-height: 50vh; background: #000; border-radius: 12px; object-fit: cover; }
+    .row { display: flex; gap: 8px; margin: 12px 0; }
+    button { flex: 1; font: inherit; padding: 12px; border-radius: 10px; border: 0; background: #1f6feb; color: #fff; }
+    button.secondary { background: var(--card); color: var(--fg); }
+    #status { color: var(--muted); min-height: 1.4em; }
+    #status.err { color: var(--err); }
+    ol { padding-left: 1.2em; }
+    li { background: var(--card); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+    .code { font-family: ui-monospace, Menlo, monospace; font-size: 1.05rem; color: var(--ok); }
+  </style>
+</head>
+<body>
+  <h1>Teste de leitura de códigos de barras</h1>
+  <video id="video" playsinline muted></video>
+  <div class="row">
+    <button id="start">Começar</button>
+    <button id="stop" class="secondary">Parar</button>
+  </div>
+  <p id="status">Toca em «Começar» e aponta para um código de barras.</p>
+  <ol id="reads"></ol>
+  <script src="/vendor/zxing-browser.min.js"></script>
+  <script>
+    const statusEl = document.getElementById('status');
+    const reads = document.getElementById('reads');
+    const video = document.getElementById('video');
+    const setStatus = (text, isError = false) => { statusEl.textContent = text; statusEl.className = isError ? 'err' : ''; };
+
+    let controls = null;
+    let aimedAt = 0;
+    let last = '';
+
+    const formats = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'];
+    function makeReader() {
+      const Z = window.ZXingBrowser;
+      if (!Z) throw new Error('biblioteca de leitura não carregou');
+      const hints = new Map();
+      const lib = Z.BarcodeFormat ? Z : window.ZXing;
+      if (lib && lib.BarcodeFormat && lib.DecodeHintType) {
+        hints.set(lib.DecodeHintType.POSSIBLE_FORMATS, formats.map((f) => lib.BarcodeFormat[f]));
+      }
+      return new Z.BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 100 });
+    }
+
+    async function start() {
+      if (controls) return;
+      try {
+        const reader = makeReader();
+        setStatus('A abrir a câmara…');
+        aimedAt = performance.now();
+        controls = await reader.decodeFromConstraints(
+          { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+          video,
+          (result) => {
+            if (!result) return;
+            const code = result.getText();
+            if (code === last) return; // same code still in view
+            last = code;
+            const ms = Math.round(performance.now() - aimedAt);
+            const fmt = window.ZXingBrowser.BarcodeFormat ? window.ZXingBrowser.BarcodeFormat[result.getBarcodeFormat()] : result.getBarcodeFormat();
+            const li = document.createElement('li');
+            li.innerHTML = `<span class="code"></span> · ${fmt} · ${(ms / 1000).toFixed(1)} s`;
+            li.querySelector('.code').textContent = code;
+            reads.prepend(li);
+            if (navigator.vibrate) navigator.vibrate(60);
+            setStatus(`Lido: ${code}. Aponta para o próximo.`);
+            aimedAt = performance.now();
+          },
+        );
+        setStatus('Câmara ligada. Aponta para um código de barras.');
+      } catch (err) {
+        controls = null;
+        const refused = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+        setStatus(refused
+          ? 'Sem acesso à câmara. Em Definições › Safari › Câmara, permite o acesso e tenta de novo.'
+          : `Não foi possível abrir a câmara (${err && (err.name || err.message)}).`, true);
+      }
+    }
+
+    function stop() {
+      if (controls) { controls.stop(); controls = null; }
+      last = '';
+      setStatus('Parado.');
+    }
+
+    document.getElementById('start').addEventListener('click', start);
+    document.getElementById('stop').addEventListener('click', stop);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  </script>
+</body>
+</html>
