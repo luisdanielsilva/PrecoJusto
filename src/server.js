@@ -5,7 +5,7 @@ const { openDb, migrate } = require('./db');
 let config;
 let db;
 try {
-  config = loadConfig();
+  config = loadConfig(process.env, ['COOKIE_SECRET']);
   db = openDb();
   const applied = migrate(db);
   if (applied.length) console.log(`Preços: applied migrations ${applied.join(', ')}`);
@@ -14,7 +14,7 @@ try {
   process.exit(1);
 }
 
-const server = createApp({ db }).listen(config.port, config.host, () => {
+const server = createApp({ db, cookieSecret: config.cookieSecret, secureCookies: config.secureCookies }).listen(config.port, config.host, () => {
   console.log(`Preços listening on http://${config.host}:${config.port}`);
 });
 

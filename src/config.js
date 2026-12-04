@@ -14,7 +14,12 @@ function loadConfig(env = process.env, required = []) {
   }
 
   // Always localhost: in Part 1 the only way in is Tailscale (see docs, issue #4).
-  return { port, host: '127.0.0.1' };
+  return {
+    port,
+    host: '127.0.0.1',
+    cookieSecret: env.COOKIE_SECRET,
+    secureCookies: env.NODE_ENV === 'production',
+  };
 }
 
 module.exports = { loadConfig };
