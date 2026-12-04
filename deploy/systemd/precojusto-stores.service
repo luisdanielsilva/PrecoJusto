@@ -6,3 +6,5 @@ Description=Preços: weekly store refresh from OpenStreetMap
 Type=oneshot
 WorkingDirectory=%h/apps/precojusto
 ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/load-stores.js
+ExecStart=/bin/sleep 60
+ExecStart=-/usr/bin/node --env-file-if-exists=.env scripts/load-outlines.js
