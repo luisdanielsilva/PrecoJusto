@@ -1,12 +1,17 @@
 const path = require('node:path');
+const { EventEmitter } = require('node:events');
 const express = require('express');
 const { version } = require('../package.json');
 const { identify, requireUser, identityRoutes } = require('./identity');
+const { productRoutes } = require('./routes/products');
 
 function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.db = db;
+  // Background work (Open Food Facts, matcher) listens here, so requests never wait for it.
+  const events = new EventEmitter();
+  app.locals.events = events;
 
   app.get('/health', (req, res) => {
     res.json({ ok: true, version, time: new Date().toISOString() });
@@ -29,7 +34,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(identify(db, cookieSecret));
     api.use(identityRoutes(db, cookieSecret, { secureCookies }));
     api.use(requireUser); // every /api route below needs a known user
-    app.locals.api = api;
+    api.use(productRoutes(db, events));
     app.use('/api', api);
   }
 
