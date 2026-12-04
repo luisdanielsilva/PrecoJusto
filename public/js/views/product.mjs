@@ -115,11 +115,23 @@ export async function productView(el, ean) {
       <div class="name-slot"></div>
       <button type="button" class="save-price">Guardar preço</button>
       ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp, online)).join('')}</ul>` : ''}
+      <div class="community"></div>
       ${statsBlock(purchases)}
       <div class="chart"></div>
       ${purchases.length ? `<h3 class="section">O que pagámos</h3><ul class="rows history">${purchases.map((x) => `
         <li><span>${formatDay(x.day)} · ${esc(x.store_name)} · ${esc(x.user_name)}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
       ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
+    api(`product/${encodeURIComponent(ean)}/community`).then((c) => {
+      const box = card.querySelector('.community');
+      if (!box) return;
+      if (c.teaser) {
+        box.innerHTML = c.teaser.prices ? `<h3 class="section">Preços da comunidade</h3><p class="muted small">${c.teaser.prices} preço(s) verificados em ${c.teaser.chains} cadeia(s). ${esc(c.message)}</p>` : '';
+      } else if (c.chains && c.chains.length) {
+        box.innerHTML = `<h3 class="section">Preços da comunidade · ${esc(c.city)}</h3><ul class="rows">${c.chains.map((x) => `
+          <li><span>${esc(x.chain)} <span class="muted small">· semana ${esc(x.latest.week.slice(-2))} · ${x.latest.n} preço(s)</span></span><strong>${formatPrice(x.latest.median_cents)}</strong></li>`).join('')}</ul>
+          <p class="muted small">Mediana dos preços verificados (prateleira e talões) desta semana ou da última com dados.</p>`;
+      }
+    }).catch(() => {});
     const model = chartModel(online, purchases, { today: todayLisbon() });
     const chartEl = card.querySelector('.chart');
     if (model && (model.series.some((s) => s.points.length > 1) || model.dots.length > 1)) renderChart(chartEl, model);
