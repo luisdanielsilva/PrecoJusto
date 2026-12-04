@@ -62,11 +62,12 @@ the OSM- and OFF-derived parts are available under ODbL on request.
 - Prizes "for merit" (top contributor) may be treated differently from per-price payments.
 - **Recommendation:** keep step 124 blocked until an accountant confirms how to pay (cash vs gift cards) and what to report.
 
-## Decision needed from the owner
-- [ ] Part 2 publishes **community prices only**; online prices stay a private, per-person tool.
-- [ ] Ask a lawyer before ever publishing online prices.
-- [ ] Credit OSM and OFF everywhere; offer the derived parts under ODbL on request.
-- [ ] Ask an accountant before the boost payouts (#124).
+## Decision (owner, 2026-12-04)
+- [x] Part 2 publishes **community prices only**; online prices stay a private, per-person tool.
+- [x] Online prices are **revisited later**: check (with a lawyer) whether they may be shown for an immediate comparison.
+  If not, the alternative is to **ask people in the store for the current price** (see the follow-up issue).
+- [x] Credit OSM and OFF everywhere; offer the derived parts under ODbL on request.
+- [ ] Boost payouts (#124): the method is **decided later**; ask an accountant first.
 
 ## Sources
 - DL 122/2000 (consolidated, Universidade de Coimbra): https://www.uc.pt/site/assets/files/475840/20000704_dl_122_proteccao_juridica_das_bases_de_dados.pdf
