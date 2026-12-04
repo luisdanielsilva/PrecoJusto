@@ -1,10 +1,12 @@
 const express = require('express');
 const { usualBasket, setBasketItem } = require('../basket');
+const { basketCost } = require('../basket-cost');
 const { todayLisbon } = require('../../public/js/format.mjs');
 
 function basketRoutes(db) {
   const r = express.Router();
   r.get('/basket', (req, res) => res.json({ items: usualBasket(db, req.user.id, { today: todayLisbon() }) }));
+  r.get('/basket/cost', (req, res) => res.json(basketCost(db, req.user.id, { today: todayLisbon() })));
   // {action: 'add' | 'remove'}
   r.post('/basket/:ean', express.json(), (req, res) => {
     const action = req.body && req.body.action;
