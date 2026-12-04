@@ -31,6 +31,7 @@ function readCookieUserId(req, secret) {
 
 const { sessionUser, SESSION_COOKIE } = require('./auth');
 const { setAlias } = require('./alias');
+const { deleteAccount } = require('./delete-account');
 
 function identify(db, secret) {
   const byLogin = db.prepare('SELECT id, name FROM users WHERE tailscale_login = ?');
@@ -73,6 +74,13 @@ function identityRoutes(db, secret, { secureCookies = false } = {}) {
     const r2 = setAlias(db, req.user.id, req.body && req.body.alias);
     if (!r2.ok) return res.status(400).json({ error: 'bad_alias', message: r2.message });
     res.json({ alias: r2.alias });
+  });
+  // Delete my account. Needs the word APAGAR, so a stray tap can't do it.
+  r.post('/me/delete', express.json(), (req, res) => {
+    if (!req.user) return requireUser(req, res);
+    if (!req.body || req.body.confirm !== 'APAGAR') return res.status(400).json({ error: 'confirm', message: 'Escreve APAGAR para confirmar.' });
+    const result = deleteAccount(db, req.user.id);
+    res.clearCookie('pj_session', { path: '/' }).clearCookie(COOKIE, { path: '/' }).json(result);
   });
   // Names to choose from on the "Quem és tu?" screen. Part 1 only (private tailnet).
   r.get('/users', (req, res) => {
