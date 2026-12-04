@@ -1,5 +1,5 @@
 import { api } from '../api.mjs';
-import { go, toast } from '../app.mjs';
+import { go, toast, state } from '../app.mjs';
 import { parsePrice } from '../money.mjs';
 import { formatPrice, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
@@ -7,7 +7,7 @@ import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
 import { prefillFor } from '../prefill.mjs';
 import { capturePhoto, uploadPhoto } from '../photo-capture.mjs';
-import { readPosition, locationRefused, locationExplained, markExplained, nearestStore } from '../geo.mjs';
+import { readPosition, locationBlocked, forgetRefusal, locationExplained, markExplained, nearestStore } from '../geo.mjs';
 
 export function newClientId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -59,14 +59,15 @@ export async function priceView(el, ean) {
 
   // Location, once per form (#47). The first time, a short explanation before the iPhone's own question.
   const geoBox = form.querySelector('.geo-explain');
-  const position = new Promise((resolve) => {
-    if (!('geolocation' in navigator) || locationRefused()) { resolve(null); return; }
-    if (locationExplained()) { readPosition().then(resolve); return; }
+  let position = (async () => {
+    if (await locationBlocked()) return null;
+    if (locationExplained()) return readPosition();
     geoBox.hidden = false;
-    geoBox.querySelector('.geo-yes').addEventListener('click', () => { markExplained(); geoBox.hidden = true; readPosition().then(resolve); });
-    geoBox.querySelector('.geo-no').addEventListener('click', () => { markExplained(); geoBox.hidden = true; resolve(null); });
-  });
-  form.position = position;
+    return new Promise((resolve) => {
+      geoBox.querySelector('.geo-yes').addEventListener('click', () => { markExplained(); geoBox.hidden = true; resolve(readPosition()); });
+      geoBox.querySelector('.geo-no').addEventListener('click', () => { markExplained(); geoBox.hidden = true; resolve(null); });
+    });
+  })();
 
   // Prefill with the online price of the chain you're in (#50): same chain, today or yesterday, clearly labelled.
   let prefilledText = null;
@@ -96,17 +97,46 @@ export async function priceView(el, ean) {
   storeReady.then(applyPrefill).catch(() => {});
 
   // Nearest store within 200 m, worked out here on the phone (#49). Nothing about the position is sent anywhere.
-  Promise.all([position, storeReady]).then(([pos, picker]) => {
-    if (!pos || !picker || fix) return;
+  const nearNote = form.querySelector('.near-note');
+  const useNearest = (pos, picker) => {
     const near = nearestStore(picker.stores, pos, 200);
-    if (!near) return;
+    if (!near) return false;
     picker.set(near.store.id);
     nearStoreId = near.store.id;
     applyPrefill();
-    const note = form.querySelector('.near-note');
-    note.hidden = false;
-    note.innerHTML = `Estás no ${esc(near.store.name)}? <button type="button" class="link change-store">Mudar</button>`;
-    note.querySelector('.change-store').addEventListener('click', () => { note.hidden = true; form.querySelector('.store-button').click(); });
+    nearNote.hidden = false;
+    nearNote.innerHTML = `Estás no ${esc(near.store.name)}? <button type="button" class="link change-store">Mudar</button>`;
+    nearNote.querySelector('.change-store').addEventListener('click', () => { nearNote.hidden = true; form.querySelector('.store-button').click(); });
+    return true;
+  };
+  // No position (not now, refused before, no fix): a button to try again. Tapping it asks the phone afresh, so an
+  // earlier "Don't Allow" is never final; if the phone still says no, say where to turn location on.
+  const offerRetry = (text = '', button = true) => {
+    nearNote.hidden = false;
+    nearNote.innerHTML = `${text ? `<span>${esc(text)}</span> ` : ''}${button ? '<button type="button" class="link geo-retry">📍 Usar localização</button>' : ''}`;
+    nearNote.querySelector('.geo-retry')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = 'A procurar…';
+      forgetRefusal();
+      markExplained();
+      geoBox.hidden = true;
+      const pos = await readPosition();
+      position = Promise.resolve(pos);
+      const picker = await storeReady.catch(() => null);
+      if (!picker) { nearNote.hidden = true; return; }
+      if (!pos) {
+        offerRetry(await locationBlocked()
+          ? 'A localização está desligada para este site. No iPhone: Definições → Privacidade e segurança → Serviços de localização → Sites do Safari → Durante a utilização.'
+          : 'Não foi possível saber onde estás.');
+        return;
+      }
+      if (!useNearest(pos, picker)) offerRetry('Não há nenhuma loja a menos de 200 m.', false);
+    });
+  };
+  Promise.all([position, storeReady]).then(([pos, picker]) => {
+    if (!picker || fix || !('geolocation' in navigator)) return;
+    if (pos) useNearest(pos, picker);
+    else offerRetry();
   }).catch(() => {});
 
   let photo = null;
@@ -145,7 +175,8 @@ export async function priceView(el, ean) {
     if (r.status === 'rejected') { button.disabled = false; showError(r.message); return; }
     rememberStore(storeId);
     if (photo && r.status === 'sent') {
-      const pos = await form.position.catch(() => null);
+      // Only invited pro scanners send their position with a label photo, for the inside-the-store check (#120).
+      const pos = state.user && state.user.pro ? await position.catch(() => null) : null;
       uploadPhoto(r.purchase.id, photo, pos && { ...pos, at: new Date().toISOString() })
         .then((u) => { if (u && u.duplicate) toast('Esta foto já foi usada: conta como preço escrito.', 4000); })
         .catch(() => toast('A foto não foi enviada.'));

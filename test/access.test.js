@@ -27,3 +27,13 @@ test('levels: nobody is a visitor; the Part 1 household keeps full access', asyn
   assert.strictEqual(accessLevel(db, null), 'visitor');
   assert.strictEqual(accessLevel(db, { id: 1, via: 'tailscale' }), 'household');
 });
+
+test('/api/me says whether you are an invited pro scanner (the phone sends GPS with label photos only then)', async (t) => {
+  const ctx = await startApp(t, { publicMode: true });
+  const ana = await login(ctx, 'ana@example.com');
+  const me = async () => (await ctx.get('/api/me', ana)).json();
+  const { id, pro } = await me();
+  assert.strictEqual(pro, false);
+  ctx.db.prepare('UPDATE users SET is_pro = 1 WHERE id = ?').run(id);
+  assert.strictEqual((await me()).pro, true);
+});

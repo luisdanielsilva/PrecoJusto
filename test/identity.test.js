@@ -8,7 +8,7 @@ test('the Tailscale login header maps to its user', async (t) => {
   const { get } = await startApp(t, { users });
   const res = await get('/api/me', { headers: { 'Tailscale-User-Login': 'rui@example.com' } });
   assert.strictEqual(res.status, 200);
-  assert.deepStrictEqual(await res.json(), { id: 2, name: 'Rui', alias: null, via: 'tailscale', level: 'household', needs_alias: false });
+  assert.deepStrictEqual(await res.json(), { id: 2, name: 'Rui', alias: null, via: 'tailscale', level: 'household', needs_alias: false, pro: false });
 });
 
 test('an unknown login and no header both give 401', async (t) => {
@@ -28,7 +28,7 @@ test('fallback: choosing a name sets a signed cookie that identifies the user', 
   assert.match(cookie, /pj_user=1\./);
   assert.match(cookie, /HttpOnly/);
   const me = await get('/api/me', { headers: { cookie: cookie.split(';')[0] } });
-  assert.deepStrictEqual(await me.json(), { id: 1, name: 'Ana', alias: null, via: 'cookie', level: 'household', needs_alias: false });
+  assert.deepStrictEqual(await me.json(), { id: 1, name: 'Ana', alias: null, via: 'cookie', level: 'household', needs_alias: false, pro: false });
 });
 
 test('a tampered cookie is ignored', async (t) => {
