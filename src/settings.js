@@ -3,9 +3,11 @@ const crypto = require('node:crypto');
 
 const EMAIL_CHANNELS = { weekly: 'Email semanal do cabaz', drops: 'Email quando um produto do cabaz baixa' };
 
+const DEFAULT_OFF = new Set(['push', 'near_shop']); // opt-in channels
+
 function wants(db, userId, channel) {
   const row = db.prepare('SELECT enabled FROM notification_settings WHERE user_id = ? AND channel = ?').get(userId, channel);
-  return row ? row.enabled === 1 : true;
+  return row ? row.enabled === 1 : !DEFAULT_OFF.has(channel);
 }
 
 function setWant(db, userId, channel, enabled) {
