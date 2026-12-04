@@ -6,7 +6,8 @@ import { storePicker } from '../store-picker.mjs';
 import { parsePrice } from '../money.mjs';
 
 export async function communityView(el) {
-  el.innerHTML = '<section class="card deals-card"><h2>Promoções da comunidade</h2><p class="muted">A carregar…</p></section><div class="forum-slot"></div>';
+  el.innerHTML = '<section class="card deals-card"><h2>Promoções da comunidade</h2><p class="muted">A carregar…</p></section>';
+  forumCard(el);
   const card = el.querySelector('.deals-card');
   try {
     const { deals } = await api('deals');
@@ -25,6 +26,7 @@ export async function communityView(el) {
         li.querySelectorAll('.vote').forEach((x) => x.classList.toggle('on', !was && x === b));
       } catch (err) { toast(err instanceof ApiError ? err.message : 'Sem rede.'); }
     });
+    attachDealComments(card);
     el.dispatchEvent(new CustomEvent('deals-rendered', { detail: deals, bubbles: true }));
   } catch (err) {
     card.innerHTML = `<h2>Promoções da comunidade</h2><p class="muted">${esc(err instanceof ApiError && err.status === 403 ? err.message : 'Sem rede.')}</p>`;
@@ -54,4 +56,69 @@ export async function dealFormView(el, ean) {
       go('#/comunidade');
     } catch (err) { toast(err instanceof ApiError ? err.message : 'Sem rede: tenta de novo.'); }
   });
+}
+
+const multiline = (s) => esc(s).replace(/\n/g, '<br>');
+const postHtml = (p) => `<li class="post"><div><strong>${esc(p.by)}</strong>${p.is_bot ? ' <span class="bot-label">bot</span>' : ''} <span class="muted small">${formatDay(p.created_at.slice(0, 10))}</span></div><div>${multiline(p.body)}</div></li>`;
+
+// Deal comments (#110): opened under each deal.
+export function attachDealComments(card) {
+  card.querySelectorAll('li[data-id]').forEach((li) => {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'link comments-toggle'; btn.textContent = 'comentários';
+    li.querySelector('.deal-actions').append(btn);
+    const box = document.createElement('div');
+    box.className = 'comments'; box.hidden = true;
+    li.append(box);
+    btn.addEventListener('click', async () => {
+      box.hidden = !box.hidden;
+      if (box.hidden) return;
+      const draw = async () => {
+        const { comments } = await api(`deals/${li.dataset.id}/comments`).catch(() => ({ comments: [] }));
+        box.innerHTML = `<ul class="posts">${comments.map(postHtml).join('')}</ul>
+          <form class="reply"><input name="body" maxlength="1000" placeholder="Comentar…" required><button type="submit">Enviar</button></form>`;
+        box.querySelector('form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try { await api(`deals/${li.dataset.id}/comments`, { method: 'POST', body: { body: e.target.body.value } }); draw(); }
+          catch (err) { toast(err instanceof ApiError ? err.message : 'Sem rede.'); }
+        });
+      };
+      draw();
+    });
+  });
+}
+
+// The general forum (#111).
+export async function forumCard(el) {
+  const slot = document.createElement('section');
+  slot.className = 'card forum';
+  el.append(slot);
+  let threads = [];
+  try { ({ threads } = await api('forum')); } catch { slot.remove(); return; }
+  slot.innerHTML = `<h2>Fórum</h2>
+    ${threads.length ? `<ul class="rows">${threads.map((t) => `<li><a class="what" href="#/forum/${t.id}"><strong>${esc(t.title)}</strong>${t.is_bot ? ' <span class="bot-label">bot</span>' : ''}<br>
+      <span class="muted small">${esc(t.by)} · ${t.posts} mensagem(ns)</span></a></li>`).join('')}</ul>` : '<p class="muted">Ainda não há conversas.</p>'}
+    <details class="new-thread"><summary>Nova conversa</summary>
+      <form class="reply stacked"><input name="title" maxlength="100" placeholder="Título" required><textarea name="body" maxlength="1000" rows="3" placeholder="Mensagem" required></textarea><button type="submit">Publicar</button></form></details>`;
+  slot.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { const { id } = await api('forum', { method: 'POST', body: { title: e.target.title.value, body: e.target.body.value } }); go(`#/forum/${id}`); }
+    catch (err) { toast(err instanceof ApiError ? err.message : 'Sem rede.'); }
+  });
+}
+
+export async function threadView(el, id) {
+  const draw = async () => {
+    let data;
+    try { data = await api(`forum/${encodeURIComponent(id)}`); } catch { el.innerHTML = '<section class="card"><p class="muted">Conversa não encontrada.</p></section>'; return; }
+    el.innerHTML = `<section class="card"><p><a href="#/comunidade">← Comunidade</a></p><h2>${esc(data.thread.title)}${data.thread.is_bot ? ' <span class="bot-label">bot</span>' : ''}</h2>
+      <ul class="posts">${data.posts.map(postHtml).join('')}</ul>
+      <form class="reply stacked"><textarea name="body" maxlength="1000" rows="3" placeholder="Responder…" required></textarea><button type="submit">Responder</button></form></section>`;
+    el.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await api(`forum/${encodeURIComponent(id)}`, { method: 'POST', body: { body: e.target.body.value } }); draw(); }
+      catch (err) { toast(err instanceof ApiError ? err.message : 'Sem rede.'); }
+    });
+  };
+  draw();
 }
