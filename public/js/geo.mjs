@@ -22,27 +22,47 @@ export function nearestStore(stores, pos, maxMeters = 200) {
 }
 
 const ASKED = 'pj_geo_asked';     // the explanation was shown once
-const REFUSED = 'pj_geo_refused'; // the person said no: don't ask again
+const REFUSED = 'pj_geo_refused'; // the person said no: don't ask again unless they tap the button
 
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
-export function locationRefused() { return get(REFUSED) === '1'; }
 export function locationExplained() { return get(ASKED) === '1'; }
 export function markExplained() { set(ASKED, '1'); }
 
+// What the phone says about location for this site: 'granted', 'denied', 'prompt', or null when it can't tell
+// (Safari before 16).
+export async function permissionState() {
+  try {
+    if (navigator.permissions) return (await navigator.permissions.query({ name: 'geolocation' })).state;
+  } catch { /* not supported for geolocation */ }
+  return null;
+}
+
+// May the app read the location without being asked? Not if the phone says 'denied', nor after an earlier "Don't
+// Allow" (Safari often reports 'prompt' then, and asking on every form would nag). But once the phone says 'granted',
+// for example after location was turned back on in the iPhone's Settings, the old refusal is forgotten.
+export async function locationBlocked() {
+  if (!('geolocation' in navigator)) return true;
+  const state = await permissionState();
+  if (state === 'granted') { forgetRefusal(); return false; }
+  return state === 'denied' || get(REFUSED) === '1';
+}
+
+// The person tapped "Usar localização": let the phone answer again, whatever it said before.
+export function forgetRefusal() { try { localStorage.removeItem(REFUSED); } catch { /* private mode */ } }
+
 // Only when the person already said yes before: never shows the iPhone's question by itself.
 export async function positionIfAllowed() {
-  if (!('geolocation' in navigator) || locationRefused() || !locationExplained()) return null;
-  try {
-    if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return null;
-  } catch { /* Safari before 16: fall through, the person already allowed it once */ }
+  if (!locationExplained() || await locationBlocked()) return null;
+  if ((await permissionState()) === 'prompt') return null; // would show the iPhone's question
   return readPosition({ timeoutMs: 8000 });
 }
 
 // → {lat, lon, accuracy} or null (refused, unavailable, or no answer within 10 s). Never throws.
+// Callers check locationBlocked() first; a refusal here is remembered for phones that can't tell us later.
 export function readPosition({ timeoutMs = 10000 } = {}) {
-  if (!('geolocation' in navigator) || locationRefused()) return Promise.resolve(null);
+  if (!('geolocation' in navigator)) return Promise.resolve(null);
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),

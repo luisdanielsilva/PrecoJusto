@@ -67,9 +67,9 @@ function identityRoutes(db, secret, { secureCookies = false, publicMode = false 
   const r = express.Router();
   r.get('/me', (req, res) => {
     if (!req.user) return requireUser(req, res);
-    const u = db.prepare('SELECT alias, email FROM users WHERE id = ?').get(req.user.id);
+    const u = db.prepare('SELECT alias, email, is_pro FROM users WHERE id = ?').get(req.user.id);
     const shown = u.alias || req.user.name;
-    res.json({ id: req.user.id, name: shown, alias: u.alias || null, via: req.user.via, level: accessLevel(db, req.user), needs_alias: Boolean(u.email && !u.alias && req.user.via === 'session') });
+    res.json({ id: req.user.id, name: shown, alias: u.alias || null, via: req.user.via, level: accessLevel(db, req.user), needs_alias: Boolean(u.email && !u.alias && req.user.via === 'session'), pro: Boolean(u.is_pro) });
   });
   r.post('/me/alias', express.json(), (req, res) => {
     if (!req.user) return requireUser(req, res);
