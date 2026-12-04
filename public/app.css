@@ -124,3 +124,7 @@ select { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid va
 .nutri-d { background: #ee8100; } .nutri-e { background: #e63e11; }
 .credit { font-size: .8rem; margin: 10px 0 0; }
 .credit a { color: inherit; }
+
+h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 4px; }
+.history li { align-items: baseline; }
+.history strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
