@@ -32,6 +32,7 @@ function readCookieUserId(req, secret) {
 const { sessionUser, SESSION_COOKIE } = require('./auth');
 const { setAlias } = require('./alias');
 const { deleteAccount } = require('./delete-account');
+const { accessLevel } = require('./access');
 
 // publicMode (Part 2): only real login sessions count. The Tailscale header and the "who are you" cookie are ignored.
 function identify(db, secret, { publicMode = false } = {}) {
@@ -68,7 +69,7 @@ function identityRoutes(db, secret, { secureCookies = false, publicMode = false 
     if (!req.user) return requireUser(req, res);
     const u = db.prepare('SELECT alias, email FROM users WHERE id = ?').get(req.user.id);
     const shown = u.alias || req.user.name;
-    res.json({ id: req.user.id, name: shown, alias: u.alias || null, via: req.user.via, needs_alias: Boolean(u.email && !u.alias && req.user.via === 'session') });
+    res.json({ id: req.user.id, name: shown, alias: u.alias || null, via: req.user.via, level: accessLevel(db, req.user), needs_alias: Boolean(u.email && !u.alias && req.user.via === 'session') });
   });
   r.post('/me/alias', express.json(), (req, res) => {
     if (!req.user) return requireUser(req, res);
