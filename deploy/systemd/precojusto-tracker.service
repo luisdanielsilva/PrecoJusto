@@ -1,0 +1,8 @@
+[Unit]
+Description=Preços: daily online price tracker (no AI)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/tracker.js
+TimeoutStartSec=3h
