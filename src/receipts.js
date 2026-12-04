@@ -67,7 +67,8 @@ async function readReceipt(db, userId, jpeg, { client, capUsd = process.env.CLAU
     for (const l of lines) ins.run(lastInsertRowid, l.position, l.text, l.quantity, l.price_cents);
     return lastInsertRowid;
   })();
-  return { ok: true, receipt_id: id, lines: lines.length };
+  const known = require('./line-map').applyKnownLines(db, id);
+  return { ok: true, receipt_id: id, lines: lines.length, known };
 }
 
 module.exports = { readReceipt, scrub, ReceiptSchema, INSTRUCTIONS };
