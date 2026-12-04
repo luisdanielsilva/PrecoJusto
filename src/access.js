@@ -22,3 +22,12 @@ function requireContributor(db) {
 }
 
 module.exports = { accessLevel, requireContributor, CONTRIBUTOR_DAYS, FULL };
+
+// For background jobs (no request): the household (added on the server) or a contributor by date.
+function isContributorUser(db, userId, { now = Date.now() } = {}) {
+  const u = db.prepare('SELECT tailscale_login, last_contribution FROM users WHERE id = ?').get(userId);
+  if (!u) return false;
+  if (u.tailscale_login) return true;
+  return Boolean(u.last_contribution && now - Date.parse(u.last_contribution) <= CONTRIBUTOR_DAYS * 86400000);
+}
+module.exports.isContributorUser = isContributorUser;

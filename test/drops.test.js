@@ -9,7 +9,7 @@ const T = '2026-12-04';
 
 async function setup(t) {
   const ctx = await startApp(t, { users: [{ name: 'Ana' }] });
-  ctx.db.prepare("UPDATE users SET email = 'ana@example.com'").run();
+  ctx.db.prepare("UPDATE users SET email = 'ana@example.com', tailscale_login = 'a@x'").run();
   for (const [ean, name] of [['1000000000001', 'Leite'], ['1000000000002', 'Azeite'], ['1000000000003', 'Pão']]) {
     ctx.db.prepare('INSERT INTO products (ean, name) VALUES (?, ?)').run(ean, name);
     setBasketItem(ctx.db, 1, ean, 'add');
