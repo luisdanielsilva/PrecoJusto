@@ -27,8 +27,8 @@ async function run(post) {
     try {
       // A product scanned offline may not exist on the server yet.
       await post('scan', { code: item.ean });
-      const { client_id, ean, store_id, price_cents, day, prefill_accepted } = item;
-      await post('purchase', { client_id, ean, store_id, price_cents, day, prefill_accepted });
+      const { client_id, ean, store_id, price_cents, day, prefill_accepted, in_store } = item;
+      await post('purchase', { client_id, ean, store_id, price_cents, day, prefill_accepted, in_store });
       await queue.remove(item.client_id);
       result.sent += 1;
     } catch (err) {

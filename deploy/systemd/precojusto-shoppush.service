@@ -1,0 +1,8 @@
+[Unit]
+OnFailure=precojusto-alert@%n.service
+Description=Preços: push before the usual shopping time
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/shopping-push.js

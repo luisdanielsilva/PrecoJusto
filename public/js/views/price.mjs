@@ -70,6 +70,7 @@ export async function priceView(el, ean) {
 
   // Prefill with the online price of the chain you're in (#50): same chain, today or yesterday, clearly labelled.
   let prefilledText = null;
+  let nearStoreId = null; // set when the store came from the phone's location (#49): the price was saved inside it
   const applyPrefill = async () => {
     const [data, picker] = await Promise.all([productReady, storeReady.catch(() => null)]);
     if (!data || !picker || fix) return;
@@ -100,6 +101,7 @@ export async function priceView(el, ean) {
     const near = nearestStore(picker.stores, pos, 200);
     if (!near) return;
     picker.set(near.store.id);
+    nearStoreId = near.store.id;
     applyPrefill();
     const note = form.querySelector('.near-note');
     note.hidden = false;
@@ -138,7 +140,8 @@ export async function priceView(el, ean) {
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     const prefill_accepted = prefilledText === null ? undefined : priceInput.value.trim() === prefilledText;
-    const r = await savePurchase({ client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day, prefill_accepted });
+    const in_store = Boolean(nearStoreId && nearStoreId === storeId && day === today);
+    const r = await savePurchase({ client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day, prefill_accepted, in_store });
     if (r.status === 'rejected') { button.disabled = false; showError(r.message); return; }
     rememberStore(storeId);
     if (photo && r.status === 'sent') uploadPhoto(r.purchase.id, photo).catch(() => toast('A foto não foi enviada.'));
