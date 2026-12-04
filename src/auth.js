@@ -1,0 +1,104 @@
+// Email login: a single-use link valid 15 minutes. The link opens a page with an "Entrar" button and only that
+// button (a POST) uses the token, so mail scanners that open links by themselves can't burn it.
+const crypto = require('node:crypto');
+const express = require('express');
+const { sendMail } = require('./mail');
+
+const TOKEN_MINUTES = 15;
+const SESSION_DAYS = 180;
+const SESSION_COOKIE = 'pj_session';
+const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
+const validEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim());
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function createLoginToken(db, email, { now = Date.now(), ip = null } = {}) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  db.prepare('INSERT INTO login_tokens (token_hash, email, expires_at, ip) VALUES (?, ?, ?, ?)').run(hash(token), email, iso(now + TOKEN_MINUTES * 60000), ip);
+  return token;
+}
+
+// → { ok: true, email } | { ok: false, reason: 'unknown' | 'used' | 'expired' }
+function consumeLoginToken(db, token, { now = Date.now() } = {}) {
+  const row = typeof token === 'string' && db.prepare('SELECT * FROM login_tokens WHERE token_hash = ?').get(hash(token));
+  if (!row) return { ok: false, reason: 'unknown' };
+  if (row.used_at) return { ok: false, reason: 'used' };
+  if (row.expires_at < iso(now)) return { ok: false, reason: 'expired' };
+  const r = db.prepare('UPDATE login_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL').run(iso(now), row.token_hash);
+  if (r.changes !== 1) return { ok: false, reason: 'used' }; // two clicks at the same moment: only one wins
+  return { ok: true, email: row.email };
+}
+
+function userForEmail(db, email) {
+  const e = email.trim().toLowerCase();
+  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(e);
+  if (u) return u;
+  const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email) VALUES (?, ?)').run(e.split('@')[0].slice(0, 60), e);
+  return db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid);
+}
+
+function createSession(db, userId, { now = Date.now() } = {}) {
+  const id = crypto.randomBytes(32).toString('base64url');
+  db.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?, ?, ?)').run(hash(id), userId, iso(now + SESSION_DAYS * 86400000));
+  return id;
+}
+
+function sessionUser(db, cookieValue, { now = Date.now() } = {}) {
+  if (!cookieValue) return null;
+  return db.prepare(`SELECT u.id, u.name, u.alias FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.id_hash = ? AND s.expires_at > ?`).get(hash(cookieValue), iso(now)) || null;
+}
+
+const page = (title, body) => `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · Preços</title><link rel="stylesheet" href="legal.css"></head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;
+
+function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () => process.env.APP_URL || '', limiter = null } = {}) {
+  const r = express.Router();
+
+  // Ask for a link. Same answer whether or not the address is known (no account guessing).
+  r.post('/api/auth/request', express.json(), async (req, res) => {
+    const email = req.body && req.body.email;
+    if (!validEmail(email)) return res.status(400).json({ error: 'bad_email', message: 'Escreve um email válido.' });
+    const e = email.trim().toLowerCase();
+    if (limiter) {
+      const limited = limiter(e, req.ip);
+      if (limited) return res.status(429).json({ error: 'rate_limited', message: limited });
+    }
+    const token = createLoginToken(db, e, { ip: req.ip });
+    const link = `${String(appUrl()).replace(/\/?$/, '/')}entrar?t=${token}`;
+    await send({
+      to: e,
+      subject: 'O teu link para entrar no Preços',
+      text: `Para entrar no Preços, abre este link nos próximos ${TOKEN_MINUTES} minutos e toca em «Entrar»:\n\n${link}\n\nSe não foste tu, ignora este email.`,
+      html: `<p>Para entrar no Preços, abre o link nos próximos ${TOKEN_MINUTES} minutos e toca em «Entrar».</p><p><a href="${esc(link)}">Entrar no Preços</a></p><p style="color:#666">Se não foste tu, ignora este email.</p>`,
+    }).catch(() => {});
+    res.json({ ok: true, message: 'Se o email estiver certo, vais receber um link para entrar.' });
+  });
+
+  // The link only shows a button; nothing is used up by opening it.
+  r.get('/entrar', (req, res) => {
+    const t = String(req.query.t || '');
+    res.set('Cache-Control', 'no-store').type('html').send(page('Entrar no Preços', `<p>Toca no botão para entrar neste dispositivo.</p>
+      <form method="post" action="entrar"><input type="hidden" name="t" value="${esc(t)}"><button type="submit" style="font:inherit;padding:12px 18px;border:0;border-radius:12px;background:#0b7a3e;color:#fff">Entrar</button></form>`));
+  });
+
+  r.post('/entrar', express.urlencoded({ extended: false }), (req, res) => {
+    const result = consumeLoginToken(db, req.body && req.body.t);
+    if (!result.ok) {
+      const why = { unknown: 'Este link não é válido.', used: 'Este link já foi usado.', expired: 'Este link expirou (são 15 minutos).' }[result.reason];
+      return res.status(400).type('html').send(page('Não deu para entrar', `<p>${why} Pede um novo na app.</p><p><a href="./">Voltar ao Preços</a></p>`));
+    }
+    const user = userForEmail(db, result.email);
+    res.cookie(SESSION_COOKIE, createSession(db, user.id), { httpOnly: true, secure: secureCookies, sameSite: 'lax', maxAge: SESSION_DAYS * 86400000, path: '/' });
+    res.redirect(303, './');
+  });
+
+  r.post('/api/auth/logout', (req, res) => {
+    const v = (req.headers.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+    if (v) db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(hash(decodeURIComponent(v.slice(SESSION_COOKIE.length + 1))));
+    res.clearCookie(SESSION_COOKIE, { path: '/' }).json({ ok: true });
+  });
+  return r;
+}
+
+module.exports = { authRoutes, createLoginToken, consumeLoginToken, createSession, sessionUser, SESSION_COOKIE, TOKEN_MINUTES };

@@ -29,6 +29,8 @@ function readCookieUserId(req, secret) {
   return Number(id);
 }
 
+const { sessionUser, SESSION_COOKIE } = require('./auth');
+
 function identify(db, secret) {
   const byLogin = db.prepare('SELECT id, name FROM users WHERE tailscale_login = ?');
   const byId = db.prepare('SELECT id, name FROM users WHERE id = ?');
@@ -38,6 +40,10 @@ function identify(db, secret) {
       const user = byLogin.get(login);
       req.user = user ? { ...user, via: 'tailscale' } : null;
       req.tailscaleLogin = login;
+    }
+    if (!req.user) {
+      const s = sessionUser(db, parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+      if (s) req.user = { ...s, via: 'session' };
     }
     if (!req.user) {
       const id = readCookieUserId(req, secret);
