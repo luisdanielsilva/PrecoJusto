@@ -62,3 +62,12 @@ input { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid var
 .product-name { font-size: 1.3rem; margin: 0 0 4px; }
 .ean { margin: 0 0 12px; font-variant-numeric: tabular-nums; }
 .save-price { width: 100%; }
+
+/* product */
+.sub { margin: 0 0 2px; }
+.name-form { display: grid; gap: 8px; margin: 4px 0 14px; padding: 12px; border-radius: 12px; background: var(--bg); }
+.name-form .ask { margin: 0; font-weight: 600; }
+.name-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form-msg { margin: 0; }
+button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--brand); font: inherit; text-decoration: underline; }
+.name-form .hint { margin: -4px 0 0; font-size: .85rem; }
