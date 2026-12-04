@@ -1,0 +1,7 @@
+[Unit]
+Description=Preços: email that %i failed
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/alert.js %i

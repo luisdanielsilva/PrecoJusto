@@ -1,4 +1,5 @@
 [Unit]
+OnFailure=precojusto-alert@%n.service
 Description=Preços nightly database backup
 
 [Service]

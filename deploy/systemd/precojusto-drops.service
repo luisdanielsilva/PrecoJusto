@@ -1,4 +1,5 @@
 [Unit]
+OnFailure=precojusto-alert@%n.service
 Description=Preços: daily price-drop email
 
 [Service]
