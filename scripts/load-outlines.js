@@ -8,8 +8,8 @@ const { loadOutlines } = require('../src/outlines');
   migrate(db);
   try {
     const r = await loadOutlines(db);
-    const share = Math.round(((r.way + r.building) / r.stores) * 100);
-    console.log(`outlines: ${r.stores} stores — ${r.way} own shape, ${r.building} building found, ${r.fallback} 50 m circle (${share}% real outlines)`);
+    const share = Math.round(((r.way + r.building + r.near) / r.stores) * 100);
+    console.log(`outlines: ${r.stores} stores — ${r.way} own shape, ${r.building} building found, ${r.near} building next to the point, ${r.fallback} 50 m circle (${share}% real outlines)`);
   } catch (err) {
     console.error(`load-outlines FAILED, nothing changed: ${err.message}`);
     process.exitCode = 1;

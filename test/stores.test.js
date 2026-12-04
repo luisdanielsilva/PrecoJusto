@@ -101,3 +101,9 @@ test('closed rule: missing from 3 refreshes in a row → closed and hidden; back
   markMissing(db, rows.map((r) => r.id));
   assert.ok((await listed()).includes(gone), 'open again when it comes back');
 });
+
+test('an Overpass error page (status 200, HTML) reports the error line, not the page header', async () => {
+  const page = '<?xml version="1.0"?><html><body><p>The data is from OSM.</p>\n<p><strong style="color:#FF0000">Error</strong>: runtime error: open64: 2 No such file   or directory </p></body></html>';
+  const fetchImpl = async () => ({ ok: true, status: 200, text: async () => page });
+  await assert.rejects(fetchOverpass({ servers: ['a'], fetchImpl }), /a: HTTP 200: runtime error: open64: 2 No such file or directory\n?/);
+});

@@ -130,5 +130,5 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 - **The data is real** once people use it. Test against a scratch database (`tools/devserver.sh`), never the live one.
 - After a UI change, take a screenshot at phone width (`tools/ui-shot.js`) and look at it before calling it done.
 - `\b` doesn't work after accented characters in JS regexes; use Unicode-aware lookarounds.
-- Overpass (OSM) servers are often at capacity, so the loaders fall back to other servers. Store outlines cover about 75 % of Braga stores (target 90 %).
+- Overpass (OSM) servers are often at capacity or broken, so the loaders fall back to other servers (four, `src/stores.js`). Store outlines cover 85 % of stores (78 of 92, measured 2026-12-04; target 90 %). The other 14 are small shops with no OSM building within 10 m (11 have none mapped at all; 3 have one 19–24 m away, too far to trust); they keep the 50 m circle. Getting to 90 % needs those buildings mapped in OSM (#77).
 - The duplicate-photo threshold (40 of 256 bits) was tuned on generated images. Check `node scripts/photo-dupes.js` once real photos exist; raise `PHOTO_DUP_BITS` if different labels get matched.

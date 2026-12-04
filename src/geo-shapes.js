@@ -20,18 +20,31 @@ function metersBetween(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+// Shortest distance in metres from a point to a ring's edges (0 on the edge). Local flat-earth projection:
+// exact enough at store scale.
+function metersToRing(point, ring) {
+  const kx = 111320 * Math.cos((point[1] * Math.PI) / 180);
+  const ky = 110540;
+  const xy = ([lon, lat]) => [(lon - point[0]) * kx, (lat - point[1]) * ky]; // the point itself is (0, 0)
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) { // edge i → i+1, wrapping, so open and closed rings both work
+    const [ax, ay] = xy(ring[i]);
+    const [bx, by] = xy(ring[(i + 1) % ring.length]);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = dx || dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
 // A store's outline: {type: 'polygon', ring} or {type: 'circle', center, radius_m}.
 // `insideOutline(outline, point, marginM)` allows a margin for indoor GPS error.
 function insideOutline(outline, point, marginM = 0) {
   if (!outline) return false;
   if (outline.type === 'circle') return metersBetween(outline.center, point) <= outline.radius_m + marginM;
   if (pointInRing(point, outline.ring)) return true;
-  if (!marginM) return false;
-  // within marginM of any vertex or edge midpoint is "close enough" for a building
-  return outline.ring.some((p, i) => {
-    const q = outline.ring[(i + 1) % outline.ring.length];
-    return metersBetween(p, point) <= marginM || metersBetween([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], point) <= marginM;
-  });
+  return marginM > 0 && metersToRing(point, outline.ring) <= marginM;
 }
 
-module.exports = { pointInRing, insideOutline, metersBetween };
+module.exports = { pointInRing, insideOutline, metersBetween, metersToRing };
