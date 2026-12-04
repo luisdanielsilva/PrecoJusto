@@ -30,6 +30,7 @@ function readCookieUserId(req, secret) {
 }
 
 const { sessionUser, SESSION_COOKIE } = require('./auth');
+const { setAlias } = require('./alias');
 
 function identify(db, secret) {
   const byLogin = db.prepare('SELECT id, name FROM users WHERE tailscale_login = ?');
@@ -63,11 +64,19 @@ function identityRoutes(db, secret, { secureCookies = false } = {}) {
   const r = express.Router();
   r.get('/me', (req, res) => {
     if (!req.user) return requireUser(req, res);
-    res.json({ id: req.user.id, name: req.user.name, via: req.user.via });
+    const u = db.prepare('SELECT alias, email FROM users WHERE id = ?').get(req.user.id);
+    const shown = u.alias || req.user.name;
+    res.json({ id: req.user.id, name: shown, alias: u.alias || null, via: req.user.via, needs_alias: Boolean(u.email && !u.alias && req.user.via === 'session') });
+  });
+  r.post('/me/alias', express.json(), (req, res) => {
+    if (!req.user) return requireUser(req, res);
+    const r2 = setAlias(db, req.user.id, req.body && req.body.alias);
+    if (!r2.ok) return res.status(400).json({ error: 'bad_alias', message: r2.message });
+    res.json({ alias: r2.alias });
   });
   // Names to choose from on the "Quem és tu?" screen. Part 1 only (private tailnet).
   r.get('/users', (req, res) => {
-    res.json(db.prepare('SELECT id, name FROM users ORDER BY name').all());
+    res.json(db.prepare('SELECT id, name FROM users WHERE email IS NULL OR tailscale_login IS NOT NULL ORDER BY name').all());
   });
   r.post('/me', express.json(), (req, res) => {
     const id = Number(req.body && req.body.user_id);

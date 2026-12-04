@@ -36,6 +36,15 @@
       Compras
     </a>
   </nav>
+  <dialog id="choose-alias">
+    <form class="alias-form">
+      <h2 style="margin:0">Escolhe uma alcunha</h2>
+      <p class="muted" style="margin:.4rem 0 .8rem">É o nome que os outros veem nas tuas contribuições. O teu email nunca é mostrado.</p>
+      <input name="alias" required minlength="3" maxlength="20" autocomplete="nickname" placeholder="ex.: Poupadora_Braga">
+      <p class="alias-msg error" aria-live="polite"></p>
+      <button type="submit">Guardar</button>
+    </form>
+  </dialog>
   <dialog id="choose-user">
     <h2 style="margin:0">Quem és tu?</h2>
     <p class="muted" style="margin:.4rem 0 0">Só é preciso uma vez neste telemóvel.</p>

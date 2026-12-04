@@ -202,3 +202,4 @@ input[type=checkbox][role=switch]:focus-visible { outline: 2px solid var(--brand
 footer a { color: inherit; }
 .email-login { display: grid; gap: 8px; } .login-msg { margin: 0; min-height: 1.2em; }
 #who:empty::after { content: none; }
+.alias-form { display: grid; gap: 8px; } .alias-msg { margin: 0; min-height: 1.2em; }

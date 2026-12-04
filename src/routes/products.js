@@ -54,7 +54,7 @@ function productRoutes(db, events, { matcherEnabled = false } = {}) {
     const product = byEan.get(req.params.ean);
     if (!product) return res.status(404).json({ error: 'not_found' });
     const purchases = db.prepare(`
-      SELECT p.id, p.price_cents, p.day, p.user_id, u.name AS user_name, p.store_id, s.name AS store_name, s.chain
+      SELECT p.id, p.price_cents, p.day, p.user_id, COALESCE(u.alias, u.name) AS user_name, p.store_id, s.name AS store_name, s.chain
       FROM purchases p JOIN users u ON u.id = p.user_id JOIN stores s ON s.id = p.store_id
       WHERE p.ean = ? AND p.deleted_at IS NULL
       ORDER BY p.day DESC, p.created_at DESC, p.id DESC`).all(product.ean);
