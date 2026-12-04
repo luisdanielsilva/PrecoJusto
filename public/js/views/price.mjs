@@ -5,7 +5,7 @@ import { formatPrice, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
 import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
-import { readPosition, locationRefused, locationExplained, markExplained } from '../geo.mjs';
+import { readPosition, locationRefused, locationExplained, markExplained, nearestStore } from '../geo.mjs';
 
 export function newClientId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -24,6 +24,7 @@ export async function priceView(el, ean) {
         <div class="row-buttons"><button type="button" class="geo-yes">Usar localização</button><button type="button" class="secondary geo-no">Agora não</button></div>
       </div>
       <div class="store-slot"><p class="muted">A carregar lojas…</p></div>
+      <p class="near-note muted" hidden></p>
       <label for="price">Preço pago</label>
       <input id="price" inputmode="decimal" autocomplete="off" placeholder="ex.: 1,05" enterkeyhint="done">
       <p class="preview muted" aria-live="polite"></p>
@@ -46,7 +47,8 @@ export async function priceView(el, ean) {
   let store = null;
   const slot = form.querySelector('.store-slot');
   slot.addEventListener('change', () => { msg.hidden = true; });
-  storePicker(slot, { preselect: fix && fix.ean === ean ? fix.store_id : undefined }).then((s) => { store = s; })
+  const storeReady = storePicker(slot, { preselect: fix && fix.ean === ean ? fix.store_id : undefined }).then((s) => { store = s; return s; });
+  storeReady
     .catch(() => { form.querySelector('.store-slot').innerHTML = '<p class="error">Não foi possível carregar as lojas.</p>'; });
 
   // Location, once per form (#47). The first time, a short explanation before the iPhone's own question.
@@ -59,6 +61,18 @@ export async function priceView(el, ean) {
     geoBox.querySelector('.geo-no').addEventListener('click', () => { markExplained(); geoBox.hidden = true; resolve(null); });
   });
   form.position = position;
+
+  // Nearest store within 200 m, worked out here on the phone (#49). Nothing about the position is sent anywhere.
+  Promise.all([position, storeReady]).then(([pos, picker]) => {
+    if (!pos || !picker || fix) return;
+    const near = nearestStore(picker.stores, pos, 200);
+    if (!near) return;
+    picker.set(near.store.id);
+    const note = form.querySelector('.near-note');
+    note.hidden = false;
+    note.innerHTML = `Estás no ${esc(near.store.name)}? <button type="button" class="link change-store">Mudar</button>`;
+    note.querySelector('.change-store').addEventListener('click', () => { note.hidden = true; form.querySelector('.store-button').click(); });
+  }).catch(() => {});
 
   const priceInput = form.querySelector('#price');
   if (fix && fix.ean === ean) {
