@@ -1,0 +1,8 @@
+[Unit]
+OnFailure=precojusto-alert@%n.service
+Description=Preços: propose last month's top contributor (the owner approves)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/top-contributor.js propose

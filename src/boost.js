@@ -37,7 +37,9 @@ function boostStatus(db, today) {
   const spent = gapsSpent(db, b.id);
   return { active: b.starts <= today && b.ends >= today, city: b.city, starts: b.starts, ends: b.ends,
     gaps_budget_cents: b.gaps_cents, gaps_spent_cents: spent, gaps_left_cents: Math.max(0, b.gaps_cents - spent),
-    prize_cents: b.prize_cents, reserve_cents: b.reserve_cents, per_price_cents: b.per_price_cents };
+    prize_cents: b.prize_cents, reserve_cents: b.reserve_cents, per_price_cents: b.per_price_cents,
+    prize_left_cents: Math.max(0, b.prize_cents - require('./top-contributor').prizeCommitted(db, b.id)),
+    last_winner: require('./top-contributor').latestWinner(db) };
 }
 
 module.exports = { activeBoost, boostEntry, boostStatus, gapsSpent };

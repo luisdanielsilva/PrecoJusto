@@ -37,6 +37,7 @@
 <script type="module">
   import { renderIndexChart } from './js/index-chart.mjs';
   import { formatPrice } from './js/format.mjs';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const idx = await fetch('api/index').then((r) => r.json()).catch(() => null);
   const meta = document.querySelector('.index-meta');
@@ -49,12 +50,13 @@
   if (boost && boost.active) {
     document.querySelector('.boost').hidden = false;
     const [y, m, d] = boost.ends.split('-');
-    document.querySelector('.boost-text').innerHTML = `<strong>${formatPrice(boost.gaps_left_cents)}</strong> ainda por ganhar: ${boost.per_price_cents} cêntimos por cada primeiro preço verificado de um produto numa loja, até ${d}/${m}/${y}.`;
+    document.querySelector('.boost-text').innerHTML = `<strong>${formatPrice(boost.gaps_left_cents)}</strong> ainda por ganhar: ${boost.per_price_cents} cêntimos por cada primeiro preço verificado de um produto numa loja, até ${d}/${m}/${y}.`
+      + (boost.prize_left_cents > 0 ? ` Todos os meses, quem mais contribuir ganha um cartão-oferta de 25 €.` : '')
+      + (boost.last_winner ? ` Último vencedor: <strong>${esc(boost.last_winner.alias)}</strong>.` : '');
   }
   const deals = await fetch('api/deals/headlines').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (deals && deals.deals && deals.deals.length) {
     document.querySelector('.deals').hidden = false;
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     document.querySelector('.deal-list').innerHTML = deals.deals.map((d) => `<li><span>${esc(d.product)} <span class="muted small">· ${esc(d.chain)}</span></span><strong>${formatPrice(d.price_cents)}</strong></li>`).join('');
   }
 </script>
