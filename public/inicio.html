@@ -19,6 +19,8 @@ header a.login { color: var(--brand); font-weight: 600; text-decoration: none; }
 .hero h1 em { font-style: normal; color: var(--brand); }
 .hero p.lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 22px; }
 form.signup { display: flex; gap: 8px; flex-wrap: wrap; max-width: 520px; }
+form.signup[hidden] { display: none; }
+.code-form { margin-top: 10px; }
 form.signup input { flex: 1 1 220px; font: inherit; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
 form.signup button { font: inherit; font-weight: 600; padding: 13px 20px; border-radius: 12px; border: 0; background: var(--brand); color: var(--brand-fg); cursor: pointer; }
 .signup-msg { min-height: 1.4em; color: var(--muted); font-size: .95rem; margin: 8px 0 0; }
@@ -51,7 +53,11 @@ footer a { color: inherit; }
       <input type="email" name="email" required autocomplete="email" placeholder="o.teu@email.pt" aria-label="Email">
       <button type="submit">Começar grátis</button>
     </form>
-    <p class="signup-msg" aria-live="polite">Sem palavra-passe: recebes um link por email. Sem anúncios.</p>
+    <p class="signup-msg" aria-live="polite">Sem palavra-passe: recebes um código e um link por email. Sem anúncios.</p>
+    <form class="signup code-form" hidden>
+      <input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="Código de 6 algarismos" aria-label="Código do email">
+      <button type="submit">Entrar</button>
+    </form>
   </div>
   <div class="example" aria-label="Exemplo: o mesmo cabaz de 12 produtos em três cadeias">
     <h2>Exemplo · o mesmo cabaz de 12 produtos</h2>
@@ -94,6 +100,7 @@ footer a { color: inherit; }
 <script>
   const form = document.querySelector('form.signup');
   const msg = document.querySelector('.signup-msg');
+  const codeForm = document.querySelector('form.code-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     msg.textContent = 'A enviar…';
@@ -101,6 +108,23 @@ footer a { color: inherit; }
       const r = await fetch('api/auth/request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email.value }) });
       const b = await r.json();
       msg.textContent = b.message || 'Verifica o teu email.';
+      if (r.ok) {
+        // The code signs in this app, even the one on the home screen (the email link opens in Safari instead).
+        msg.textContent += ' Escreve aqui o código:';
+        codeForm.hidden = false;
+        codeForm.code.value = '';
+        codeForm.code.focus();
+      }
+    } catch { msg.textContent = 'Sem ligação. Tenta de novo.'; }
+  });
+  codeForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    msg.textContent = 'A entrar…';
+    try {
+      const r = await fetch('api/auth/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email.value, code: codeForm.code.value }) });
+      if (r.ok) { location.replace('./'); return; }
+      const b = await r.json().catch(() => ({}));
+      msg.textContent = b.message || 'Não deu para entrar. Tenta de novo.';
     } catch { msg.textContent = 'Sem ligação. Tenta de novo.'; }
   });
 </script>
