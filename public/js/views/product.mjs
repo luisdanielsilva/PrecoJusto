@@ -114,6 +114,7 @@ export async function productView(el, ean) {
       ${offline ? '<p class="muted">Sem rede: os detalhes aparecem quando houver ligação.</p>' : ''}
       <div class="name-slot"></div>
       <button type="button" class="save-price">Guardar preço</button>
+      <a class="share-deal small" href="#/promocao/${encodeURIComponent(ean)}">Viste uma promoção? Partilha-a</a>
       ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp, online)).join('')}</ul>` : ''}
       <div class="community"></div>
       ${statsBlock(purchases)}

@@ -226,3 +226,4 @@ a.btn.secondary { background: var(--card); color: var(--fg); border: 1px solid v
 .index-chart .row { cursor: pointer; outline: none; }
 .index-chart .row.on .name, .index-chart .row:focus-visible .name { font-weight: 700; }
 .card a.btn, a.btn { color: var(--brand-fg); } .card a.btn.secondary, a.btn.secondary { color: var(--fg); }
+.share-deal { display: block; text-align: center; margin: 8px 0 0; }
