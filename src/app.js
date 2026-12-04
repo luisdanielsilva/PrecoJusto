@@ -8,14 +8,17 @@ const { storeRoutes } = require('./routes/stores');
 const { purchaseRoutes } = require('./routes/purchases');
 const { buildServiceWorker } = require('./pwa');
 const { attachOff } = require('./off');
+const { attachChainLinks } = require('./chain-links');
+const { internalRoutes } = require('./internal');
 
-function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {} } = {}) {
+function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.db = db;
   // Background work (Open Food Facts, matcher) listens here, so requests never wait for it.
   const events = new EventEmitter();
   app.locals.events = events;
+  if (db) attachChainLinks(events, db, chains);
   if (db && off.enabled !== false) attachOff(events, db, off);
 
   app.get('/health', (req, res) => {
@@ -48,6 +51,8 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
   });
 
   if (db) {
+    // Internal endpoints first: they don't go through the phone identity checks.
+    app.use('/api/internal', internalRoutes(db, internalToken));
     const api = express.Router();
     api.use(identify(db, cookieSecret));
     api.use(identityRoutes(db, cookieSecret, { secureCookies }));
