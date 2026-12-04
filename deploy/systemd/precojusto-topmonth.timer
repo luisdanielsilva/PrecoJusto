@@ -1,0 +1,9 @@
+[Unit]
+Description=Preços: top contributor proposal, on the 1st of each month at 09:00
+
+[Timer]
+OnCalendar=*-*-01 09:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
