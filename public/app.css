@@ -227,3 +227,8 @@ a.btn.secondary { background: var(--card); color: var(--fg); border: 1px solid v
 .index-chart .row.on .name, .index-chart .row:focus-visible .name { font-weight: 700; }
 .card a.btn, a.btn { color: var(--brand-fg); } .card a.btn.secondary, a.btn.secondary { color: var(--fg); }
 .share-deal { display: block; text-align: center; margin: 8px 0 0; }
+.deal-actions { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.deal-actions .vote { background: none; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; min-height: 30px; font-size: .9rem; }
+.deal-actions .vote.on { color: var(--brand-fg); background: var(--brand); border-color: var(--brand); }
+.deal-actions .vote.down.on { background: var(--danger); border-color: var(--danger); }
+.deal-actions .score { min-width: 1.5em; text-align: center; font-variant-numeric: tabular-nums; }
