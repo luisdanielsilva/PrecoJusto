@@ -2,6 +2,7 @@ import { api, ApiError } from '../api.mjs';
 import { go } from '../app.mjs';
 import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
 import { paidStats, trend } from '../stats.mjs';
+import { chartModel, renderChart } from '../chart.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -115,9 +116,14 @@ export async function productView(el, ean) {
       <button type="button" class="save-price">Guardar preço</button>
       ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp, online)).join('')}</ul>` : ''}
       ${statsBlock(purchases)}
+      <div class="chart"></div>
       ${purchases.length ? `<h3 class="section">O que pagámos</h3><ul class="rows history">${purchases.map((x) => `
         <li><span>${formatDay(x.day)} · ${esc(x.store_name)} · ${esc(x.user_name)}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
       ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
+    const model = chartModel(online, purchases, { today: todayLisbon() });
+    const chartEl = card.querySelector('.chart');
+    if (model && (model.series.some((s) => s.points.length > 1) || model.dots.length > 1)) renderChart(chartEl, model);
+    else chartEl.remove();
     const img = card.querySelector('img.photo');
     if (img) img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'photo placeholder' })); });
     card.querySelector('.save-price').addEventListener('click', () => go(`#/preco/${encodeURIComponent(ean)}`));
