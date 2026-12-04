@@ -1,0 +1,78 @@
+// Who is making this request (Part 1, no login):
+//  1. `Tailscale-User-Login`, added by `tailscale serve` for tailnet users, mapped to users.tailscale_login;
+//  2. otherwise a signed cookie set once on the "Quem és tu?" screen.
+// The server only listens on 127.0.0.1, so these headers can only come through tailscale serve.
+const crypto = require('node:crypto');
+const express = require('express');
+
+const COOKIE = 'pj_user';
+const MAX_AGE_MS = 400 * 24 * 3600 * 1000; // browsers cap cookies at 400 days
+
+const sign = (secret, value) => crypto.createHmac('sha256', secret).update(String(value)).digest('base64url');
+
+function parseCookies(header = '') {
+  const out = {};
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function readCookieUserId(req, secret) {
+  const raw = parseCookies(req.headers.cookie)[COOKIE];
+  if (!raw) return null;
+  const [id, sig] = raw.split('.');
+  if (!/^\d+$/.test(id) || !sig) return null;
+  const expected = sign(secret, id);
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  return Number(id);
+}
+
+function identify(db, secret) {
+  const byLogin = db.prepare('SELECT id, name FROM users WHERE tailscale_login = ?');
+  const byId = db.prepare('SELECT id, name FROM users WHERE id = ?');
+  return (req, res, next) => {
+    const login = req.get('Tailscale-User-Login');
+    if (login) {
+      const user = byLogin.get(login);
+      req.user = user ? { ...user, via: 'tailscale' } : null;
+      req.tailscaleLogin = login;
+    }
+    if (!req.user) {
+      const id = readCookieUserId(req, secret);
+      const user = id && byId.get(id);
+      if (user) req.user = { ...user, via: 'cookie' };
+    }
+    next();
+  };
+}
+
+function requireUser(req, res, next) {
+  if (req.user) return next();
+  res.status(401).json({ error: 'unknown_user', message: 'Quem és tu? Escolhe o teu nome primeiro.' });
+}
+
+function identityRoutes(db, secret, { secureCookies = false } = {}) {
+  const r = express.Router();
+  r.get('/me', (req, res) => {
+    if (!req.user) return requireUser(req, res);
+    res.json({ id: req.user.id, name: req.user.name, via: req.user.via });
+  });
+  // Names to choose from on the "Quem és tu?" screen. Part 1 only (private tailnet).
+  r.get('/users', (req, res) => {
+    res.json(db.prepare('SELECT id, name FROM users ORDER BY name').all());
+  });
+  r.post('/me', express.json(), (req, res) => {
+    const id = Number(req.body && req.body.user_id);
+    const user = Number.isInteger(id) && db.prepare('SELECT id, name FROM users WHERE id = ?').get(id);
+    if (!user) return res.status(400).json({ error: 'bad_user' });
+    res.cookie(COOKIE, `${id}.${sign(secret, id)}`, {
+      httpOnly: true, sameSite: 'lax', secure: secureCookies, maxAge: MAX_AGE_MS, path: '/',
+    });
+    res.json({ id: user.id, name: user.name, via: 'cookie' });
+  });
+  return r;
+}
+
+module.exports = { identify, requireUser, identityRoutes, sign, COOKIE };

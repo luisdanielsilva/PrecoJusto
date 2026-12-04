@@ -1,8 +1,9 @@
 const path = require('node:path');
 const express = require('express');
 const { version } = require('../package.json');
+const { identify, requireUser, identityRoutes } = require('./identity');
 
-function createApp({ db } = {}) {
+function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.db = db;
@@ -22,6 +23,15 @@ function createApp({ db } = {}) {
     if (!file) return next();
     res.type('application/javascript').sendFile(file, { maxAge: '7d' });
   });
+
+  if (db) {
+    const api = express.Router();
+    api.use(identify(db, cookieSecret));
+    api.use(identityRoutes(db, cookieSecret, { secureCookies }));
+    api.use(requireUser); // every /api route below needs a known user
+    app.locals.api = api;
+    app.use('/api', api);
+  }
 
   app.use((req, res) => {
     res.status(404).json({ error: 'not_found' });
