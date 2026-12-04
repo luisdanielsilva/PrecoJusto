@@ -41,6 +41,7 @@ function markVerified(db, id, reason) {
   const deleteAfter = p.photo_path ? new Date(Date.now() + PHOTO_KEEP_AFTER_VERIFIED_DAYS * 86400000).toISOString().replace(/\.\d+Z$/, 'Z') : p.photo_delete_after;
   db.prepare("UPDATE purchases SET status = 'verified', verified_at = ?, status_reason = ?, photo_delete_after = ? WHERE id = ?").run(at, reason, deleteAfter, id);
   if (p.user_id > 0) db.prepare('UPDATE users SET last_contribution = ? WHERE id = ? AND (last_contribution IS NULL OR last_contribution < ?)').run(at, p.user_id, at);
+  require('./points').awardFor(db, id);
   return true;
 }
 
