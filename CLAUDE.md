@@ -12,7 +12,7 @@ State as of **2026-12-04**.
 
 The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Preços**.
 
-- Live: **https://www.singleuseapps.com/precojusto/**. It's a public site: sign-in by email link, installable to the iPhone home screen as a PWA. There is no native app and no Tailscale.
+- Live: **https://www.singleuseapps.com/precojusto/**. It's a public site: sign-in by email (a link, or a 6-digit code typed into the app: the home-screen app keeps its own cookies and email links open in Safari), installable to the iPhone home screen as a PWA. There is no native app and no Tailscale.
 - The repo is **public** (MIT) at github.com/luisdanielsilva/PrecoJusto. **Never commit** any of these:
   - `.env`, databases, photos, receipts or logs;
   - real people's names or email addresses;
@@ -21,8 +21,8 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre�
 ## Stack
 
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
-- Tests: `node --test`, run with `npm test`. All 273 pass.
-- Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **037**. They are applied at start-up by `src/db.js`.
+- Tests: `node --test`, run with `npm test`. All 285 pass (1 network test skipped).
+- Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **038**. They are applied at start-up by `src/db.js`.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher, receipt reading, label-photo reading, weekly bot. All of it shares one monthly cap (`CLAUDE_MONTHLY_CAP_USD`), tracked in `api_spend`. **It is currently OFF: there is no API key on the server yet** (owner decision).
 - Email: Resend SMTP through nodemailer (`src/mail.js`), sending from `Preços <precos@singleuseapps.com>`.
 - Web push: VAPID keys, with the `web-push` library.
@@ -43,7 +43,7 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre�
     Outliers (more than 3× or less than ⅓ of the median) are flagged.
   - `src/points.js` is the points ledger; `src/boost.js` handles boost cents.
   - Other modules: `src/pro.js` (pro scanner checks), `src/label-read.js`, `src/photo-hash.js`, `src/top-contributor.js`, `src/payouts.js`, `src/missions.js`, `src/basket-index.js`.
-- Identity: `src/identity.js` and `src/auth.js` (magic link with `pj_session`), and `src/access.js`. Access levels:
+- Identity: `src/identity.js` and `src/auth.js` (email link or code, session cookie `pj_session`), and `src/access.js`. Access levels:
   - visitor;
   - member;
   - contributor (a verified price in the last 30 days);

@@ -1,5 +1,8 @@
 // Email login: a single-use link valid 15 minutes. The link opens a page with an "Entrar" button and only that
 // button (a POST) uses the token, so mail scanners that open links by themselves can't burn it.
+// The same email carries a 6-digit code to type into the app instead. That is how the home-screen app signs in: on an
+// iPhone it keeps its own cookies, and email links always open in Safari. Guessing is bounded: only the newest code for
+// an address works, 5 wrong tries end it, and after 10 wrong codes in 24 h only the link works for that address.
 const crypto = require('node:crypto');
 const express = require('express');
 const { sendMail } = require('./mail');
@@ -7,16 +10,25 @@ const { sendMail } = require('./mail');
 const TOKEN_MINUTES = 15;
 const SESSION_DAYS = 180;
 const SESSION_COOKIE = 'pj_session';
+const CODE_TRIES = 5;
+const CODE_FAILS_PER_DAY = 10;
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 const validEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim());
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function createLoginToken(db, email, { now = Date.now(), ip = null } = {}) {
+const codeHash = (tokenHash, code) => hash(`${tokenHash}:${code}`);
+
+// → { token, code }: the link's token and the 6-digit code, both for the same single-use login.
+function createLogin(db, email, { now = Date.now(), ip = null } = {}) {
   const token = crypto.randomBytes(32).toString('base64url');
-  db.prepare('INSERT INTO login_tokens (token_hash, email, expires_at, ip) VALUES (?, ?, ?, ?)').run(hash(token), email, iso(now + TOKEN_MINUTES * 60000), ip);
-  return token;
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const th = hash(token);
+  db.prepare('INSERT INTO login_tokens (token_hash, email, expires_at, ip, code_hash) VALUES (?, ?, ?, ?, ?)')
+    .run(th, email, iso(now + TOKEN_MINUTES * 60000), ip, codeHash(th, code));
+  return { token, code };
 }
+const createLoginToken = (db, email, opts) => createLogin(db, email, opts).token;
 
 // → { ok: true, email } | { ok: false, reason: 'unknown' | 'used' | 'expired' }
 function consumeLoginToken(db, token, { now = Date.now() } = {}) {
@@ -27,6 +39,27 @@ function consumeLoginToken(db, token, { now = Date.now() } = {}) {
   const r = db.prepare('UPDATE login_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL').run(iso(now), row.token_hash);
   if (r.changes !== 1) return { ok: false, reason: 'used' }; // two clicks at the same moment: only one wins
   return { ok: true, email: row.email };
+}
+
+// → { ok: true, email } | { ok: false, reason: 'bad' | 'wrong' | 'expired' | 'locked' }
+function consumeLoginCode(db, email, code, { now = Date.now() } = {}) {
+  const e = String(email || '').trim().toLowerCase();
+  const c = String(code || '').replace(/\s/g, '');
+  if (!validEmail(e) || !/^\d{6}$/.test(c)) return { ok: false, reason: 'bad' };
+  const fails = db.prepare('SELECT COALESCE(SUM(code_tries), 0) FROM login_tokens WHERE email = ? AND expires_at > ?')
+    .pluck().get(e, iso(now - 86400000 + TOKEN_MINUTES * 60000)); // tokens created in the last 24 h
+  if (fails >= CODE_FAILS_PER_DAY) return { ok: false, reason: 'locked' };
+  const row = db.prepare('SELECT rowid, token_hash, code_hash, code_tries, used_at, expires_at FROM login_tokens WHERE email = ? AND code_hash IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT 1').get(e);
+  if (!row || row.used_at || row.expires_at < iso(now) || row.code_tries >= CODE_TRIES) return { ok: false, reason: 'expired' };
+  const a = Buffer.from(row.code_hash, 'hex');
+  const b = Buffer.from(codeHash(row.token_hash, c), 'hex');
+  if (!crypto.timingSafeEqual(a, b)) {
+    db.prepare('UPDATE login_tokens SET code_tries = code_tries + 1 WHERE rowid = ?').run(row.rowid);
+    return { ok: false, reason: 'wrong' };
+  }
+  const r = db.prepare('UPDATE login_tokens SET used_at = ? WHERE rowid = ? AND used_at IS NULL').run(iso(now), row.rowid);
+  if (r.changes !== 1) return { ok: false, reason: 'expired' };
+  return { ok: true, email: e };
 }
 
 function userForEmail(db, email) {
@@ -80,15 +113,32 @@ function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () =>
       const limited = limiter(e, req.ip);
       if (limited) return res.status(429).json({ error: 'rate_limited', message: limited });
     }
-    const token = createLoginToken(db, e, { ip: req.ip });
+    const { token, code } = createLogin(db, e, { ip: req.ip });
     const link = `${String(appUrl()).replace(/\/?$/, '/')}entrar?t=${token}`;
     await send({
       to: e,
-      subject: 'O teu link para entrar no Preços',
-      text: `Para entrar no Preços, abre este link nos próximos ${TOKEN_MINUTES} minutos e toca em «Entrar»:\n\n${link}\n\nSe não foste tu, ignora este email.`,
-      html: `<p>Para entrar no Preços, abre o link nos próximos ${TOKEN_MINUTES} minutos e toca em «Entrar».</p><p><a href="${esc(link)}">Entrar no Preços</a></p><p style="color:#666">Se não foste tu, ignora este email.</p>`,
+      subject: 'Entrar no Preços',
+      text: `O teu código para entrar no Preços: ${code}\n\nEscreve-o na app nos próximos ${TOKEN_MINUTES} minutos. Ou abre este link e toca em «Entrar»:\n\n${link}\n\nSe não foste tu, ignora este email.`,
+      html: `<p>O teu código para entrar no Preços:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p><p>Escreve-o na app nos próximos ${TOKEN_MINUTES} minutos. Ou abre o link e toca em «Entrar»:</p><p><a href="${esc(link)}">Entrar no Preços</a></p><p style="color:#666">Se não foste tu, ignora este email.</p>`,
     }).catch(() => {});
-    res.json({ ok: true, message: 'Se o email estiver certo, vais receber um link para entrar.' });
+    res.json({ ok: true, message: 'Se o email estiver certo, vais receber um código e um link para entrar.' });
+  });
+
+  // The code from the email, typed into the app: signs in this app (the home-screen one included).
+  r.post('/api/auth/code', express.json(), (req, res) => {
+    const result = consumeLoginCode(db, req.body && req.body.email, req.body && req.body.code);
+    if (!result.ok) {
+      const message = {
+        bad: 'O código tem 6 algarismos.',
+        wrong: 'Código errado. Usa o do último email que recebeste.',
+        expired: 'Este código já não é válido. Pede um novo.',
+        locked: 'Demasiados códigos errados para este email. Usa o link do email ou tenta amanhã.',
+      }[result.reason];
+      return res.status(result.reason === 'locked' ? 429 : 400).json({ error: `code_${result.reason}`, message });
+    }
+    const user = userForEmail(db, result.email);
+    res.cookie(SESSION_COOKIE, createSession(db, user.id), { httpOnly: true, secure: secureCookies, sameSite: 'lax', maxAge: SESSION_DAYS * 86400000, path: '/' });
+    res.json({ ok: true });
   });
 
   // The link only shows a button; nothing is used up by opening it.
@@ -117,4 +167,4 @@ function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () =>
   return r;
 }
 
-module.exports = { authRoutes, loginLimiter, createLoginToken, consumeLoginToken, createSession, sessionUser, SESSION_COOKIE, TOKEN_MINUTES };
+module.exports = { authRoutes, loginLimiter, createLogin, createLoginToken, consumeLoginToken, consumeLoginCode, createSession, sessionUser, SESSION_COOKIE, TOKEN_MINUTES };
