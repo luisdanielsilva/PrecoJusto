@@ -10,8 +10,9 @@ const { buildServiceWorker } = require('./pwa');
 const { attachOff } = require('./off');
 const { attachChainLinks } = require('./chain-links');
 const { internalRoutes } = require('./internal');
+const { attachMatcherTrigger } = require('./matcher/trigger');
 
-function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains } = {}) {
+function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {} } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.db = db;
@@ -20,6 +21,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
   app.locals.events = events;
   if (db) attachChainLinks(events, db, chains);
   if (db && off.enabled !== false) attachOff(events, db, off);
+  if (db) attachMatcherTrigger(events, matcher);
 
   app.get('/health', (req, res) => {
     res.json({ ok: true, version, time: new Date().toISOString() });
