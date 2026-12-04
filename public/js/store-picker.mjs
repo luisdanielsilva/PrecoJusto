@@ -15,6 +15,16 @@ export function filterStores(stores, query) {
   });
 }
 
+// The last store used on this phone, so the 3-hour default also works without signal.
+const LAST_KEY = 'pj_last_store';
+export function rememberStore(id) { try { localStorage.setItem(LAST_KEY, JSON.stringify({ id, at: Date.now() })); } catch { /* ignore */ } }
+function recentLocalStore() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY));
+    return v && Date.now() - v.at < 3 * 3600 * 1000 ? v.id : null;
+  } catch { return null; }
+}
+
 let cache = null;
 const CACHE_KEY = 'pj_stores';
 async function loadStores() {
@@ -25,7 +35,8 @@ async function loadStores() {
     // Offline: use the copy kept on the phone (no recent/default without the server).
     const kept = (() => { try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch { return null; } })();
     if (!kept) throw err;
-    cache = { stores: kept.stores, recent: [], default_store_id: null };
+    const last = recentLocalStore();
+    cache = { stores: kept.stores, recent: last ? [last] : [], default_store_id: last };
   }
   return cache;
 }

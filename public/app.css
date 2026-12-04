@@ -93,3 +93,6 @@ select { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid va
 .store-list h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
 .store-row { display: block; width: 100%; text-align: left; background: none; color: var(--fg); border-radius: 10px; padding: 10px 8px; min-height: 44px; }
 .store-row.on { background: var(--bg); font-weight: 600; }
+
+#waiting { background: var(--warn-bg); color: var(--warn-fg); border-radius: 999px; padding: 2px 10px; font-size: .8rem; text-decoration: none; margin-right: 8px; }
+.head-right { display: flex; align-items: baseline; }

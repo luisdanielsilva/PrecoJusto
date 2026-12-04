@@ -1,5 +1,6 @@
 // Preços app shell: hash routes, bottom bar, "who are you", online/offline state.
 import { api, ApiError } from './api.mjs';
+import * as queue from './queue.mjs';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const view = $('#view');
@@ -84,7 +85,18 @@ async function chooseUser() {
   dlg.showModal();
 }
 
+// "3 por enviar" next to the user's name while purchases wait on the phone.
+async function showWaiting() {
+  let n = 0;
+  try { n = await queue.count(); } catch { /* storage unavailable */ }
+  const el = $('#waiting');
+  el.hidden = n === 0;
+  el.textContent = `${n} por enviar`;
+}
+
 export async function start() {
+  queue.onChange(showWaiting);
+  showWaiting();
   addEventListener('online', () => setOnline(true));
   addEventListener('offline', () => setOnline(false));
   setOnline(navigator.onLine);

@@ -1,9 +1,10 @@
-import { api, ApiError } from '../api.mjs';
+import { api } from '../api.mjs';
 import { go, toast } from '../app.mjs';
 import { parsePrice } from '../money.mjs';
 import { formatPrice, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
-import { storePicker } from '../store-picker.mjs';
+import { storePicker, rememberStore } from '../store-picker.mjs';
+import { savePurchase } from '../outbox.mjs';
 
 export function newClientId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -58,14 +59,11 @@ export async function priceView(el, ean) {
     if (day > today) return showError('A data não pode ser no futuro.');
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
-    try {
-      await api('purchase', { method: 'POST', body: { client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day } });
-      toast(`Guardado: ${formatPrice(p.cents)}`);
-      go(`#/p/${encodeURIComponent(ean)}`);
-    } catch (err) {
-      button.disabled = false;
-      showError(err instanceof ApiError ? err.message : 'Sem rede: não foi guardado. (Guardar sem rede chega no passo 019.)');
-    }
+    const r = await savePurchase({ client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day });
+    if (r.status === 'rejected') { button.disabled = false; showError(r.message); return; }
+    rememberStore(storeId);
+    toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 2500 : 4000);
+    go(`#/p/${encodeURIComponent(ean)}`);
   });
   priceInput.focus();
 }

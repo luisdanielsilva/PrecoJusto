@@ -23,7 +23,7 @@ healthy() {
 rollback() {
   echo "DEPLOY FAILED ($1): going back to ${prev:0:7}" >&2
   git reset -q --hard "$prev"
-  npm ci -q --omit=dev
+  npm ci -q
   systemctl --user restart "$SERVICE" || true
   healthy && echo "previous version is running again" >&2
   exit 1
@@ -34,7 +34,7 @@ git reset -q --hard "$REF"            # the running copy is never edited by hand
 new="$(git rev-parse HEAD)"
 echo "deploying ${new:0:7} (was ${prev:0:7})"
 
-npm ci -q --omit=dev || rollback "npm ci"
+npm ci -q || rollback "npm ci"
 npm test >/tmp/precojusto-deploy-test.log 2>&1 || { tail -20 /tmp/precojusto-deploy-test.log >&2; rollback "tests"; }
 if [ -f scripts/backup.js ]; then node --env-file-if-exists=.env scripts/backup.js || rollback "backup"; fi
 scripts/install-units.sh >/dev/null 2>&1 || rollback "install units"
