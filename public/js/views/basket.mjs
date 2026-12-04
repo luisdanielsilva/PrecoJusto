@@ -1,10 +1,32 @@
 import { api, ApiError } from '../api.mjs';
 import { toast } from '../app.mjs';
 import { esc } from './product.mjs';
+import { formatPrice } from '../format.mjs';
 
 // "O meu cabaz": what you usually buy. Removing sticks; you can add from recent purchases.
+function costCard(cost) {
+  if (!cost || !cost.items) return '';
+  const rows = cost.chains.map((c) => {
+    const value = c.comparable && cost.common_items
+      ? `<strong>${formatPrice(c.common_total_cents)}</strong>`
+      : `<span class="muted">não dá para comparar (${c.priced} de ${cost.items})</span>`;
+    const best = cost.cheapest && cost.cheapest.chain === c.chain ? ' best' : '';
+    const missing = c.missing.length && c.comparable ? `<div class="muted small">sem preço: ${c.missing.map((m) => esc(m.name || m.ean)).join(', ')}</div>` : '';
+    return `<li class="link-row${best}"><div class="link-top"><span>${esc(c.chain)}${c.promos ? ` <span class="promo">${c.promos} em promoção</span>` : ''}</span>${value}</div>${missing}</li>`;
+  }).join('');
+  const headline = cost.cheapest
+    ? `<p class="headline">Hoje o teu cabaz está mais barato no <strong>${esc(cost.cheapest.chain)}</strong>: menos ${formatPrice(cost.cheapest.saves_cents)} do que no ${esc(cost.cheapest.vs)}.</p>`
+    : '<p class="muted">Ainda não há preços online suficientes para comparar o teu cabaz.</p>';
+  const basis = cost.cheapest && cost.common_items < cost.items ? `<p class="muted small">Comparado nos ${cost.common_items} produtos com preço em todas as cadeias.</p>` : '';
+  return `<section class="card cost"><h2>Onde é mais barato</h2>${headline}<ul class="rows links">${rows}</ul>${basis}<p class="muted small">Preços online de hoje ou ontem. Confirma na prateleira.</p></section>`;
+}
+
 export async function basketView(el) {
   el.innerHTML = '<section class="card basket"><h2>O meu cabaz</h2><p class="muted">A carregar…</p></section>';
+  api('basket/cost').then((cost) => {
+    const html = costCard(cost);
+    if (html && el.isConnected) el.insertAdjacentHTML('afterbegin', html);
+  }).catch(() => {});
   const card = el.querySelector('.basket');
   let items;
   let recent;
