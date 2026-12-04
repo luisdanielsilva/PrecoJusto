@@ -1,7 +1,7 @@
 import { api, ApiError } from '../api.mjs';
 import { go } from '../app.mjs';
 import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
-import { paidStats } from '../stats.mjs';
+import { paidStats, trend } from '../stats.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -51,7 +51,17 @@ function statsBlock(purchases) {
   </div>`;
 }
 
-function linkRow(l, matcherEnabled, gaveUp) {
+function trendText(online, chain) {
+  const t = trend(online, chain, todayLisbon());
+  if (t.status === 'ok') {
+    const arrow = t.direction === 'up' ? '▲' : t.direction === 'down' ? '▼' : '=';
+    return `<span class="trend trend-${t.direction}">${arrow} ${Math.abs(t.pct).toLocaleString('pt-PT')}% vs há 6 meses</span>`;
+  }
+  if (t.status === 'not_enough_history') return '<span class="trend muted">ainda sem histórico suficiente</span>';
+  return '';
+}
+
+function linkRow(l, matcherEnabled, gaveUp, online = []) {
   let state;
   if (l.status === 'matched' && l.latest) {
     state = `<strong>${formatPrice(l.latest.price_cents)}</strong>${l.latest.promo ? ' <span class="promo">promoção</span>' : ''}`;
@@ -64,7 +74,8 @@ function linkRow(l, matcherEnabled, gaveUp) {
     <div class="matched muted">${esc(l.name || '')}${l.size ? ` · ${esc(l.size)}` : ''}
       ${l.url ? ` · <a href="${esc(l.url)}" target="_blank" rel="noopener">ver na loja</a>` : ''}
       · <button type="button" class="link wrong" data-chain="${esc(l.chain)}">Produto errado?</button></div>` : '';
-  return `<li data-chain="${esc(l.chain)}" class="link-row"><div class="link-top"><span>${esc(l.chain)}${l.status === 'matched' && l.latest ? ` <span class="muted">· ${formatDay(l.latest.day)}</span>` : ''}</span><span>${state}</span></div>${matched}</li>`;
+  const tr = l.status === 'matched' && l.latest ? trendText(online, l.chain) : '';
+  return `<li data-chain="${esc(l.chain)}" class="link-row"><div class="link-top"><span>${esc(l.chain)}${l.status === 'matched' && l.latest ? ` <span class="muted">· ${formatDay(l.latest.day)}</span>` : ''}</span><span>${state}</span></div>${tr ? `<div class="trend-row">${tr}</div>` : ''}${matched}</li>`;
 }
 
 export async function productView(el, ean) {
@@ -74,10 +85,11 @@ export async function productView(el, ean) {
   let product = null;
   let purchases = [];
   let links = [];
+  let online = [];
   let matcherEnabled = false;
   let offline = false;
   try {
-    ({ product, purchases = [], links = [], matcher_enabled: matcherEnabled = false } = await api(`product/${encodeURIComponent(ean)}`));
+    ({ product, purchases = [], links = [], online = [], matcher_enabled: matcherEnabled = false } = await api(`product/${encodeURIComponent(ean)}`));
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) { go('#/digitalizar'); return undefined; }
     offline = true;
@@ -101,7 +113,7 @@ export async function productView(el, ean) {
       ${offline ? '<p class="muted">Sem rede: os detalhes aparecem quando houver ligação.</p>' : ''}
       <div class="name-slot"></div>
       <button type="button" class="save-price">Guardar preço</button>
-      ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp)).join('')}</ul>` : ''}
+      ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp, online)).join('')}</ul>` : ''}
       ${statsBlock(purchases)}
       ${purchases.length ? `<h3 class="section">O que pagámos</h3><ul class="rows history">${purchases.map((x) => `
         <li><span>${formatDay(x.day)} · ${esc(x.store_name)} · ${esc(x.user_name)}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
@@ -115,7 +127,7 @@ export async function productView(el, ean) {
         if (!confirm(`O produto do ${chain} não é este? Vamos esquecê-lo e apagar os preços online dele.`)) return;
         try {
           await api(`product/${encodeURIComponent(ean)}/link/${encodeURIComponent(chain)}/reject`, { method: 'POST' });
-          ({ product, purchases = [], links = [] } = await api(`product/${encodeURIComponent(ean)}`));
+          ({ product, purchases = [], links = [], online = [] } = await api(`product/${encodeURIComponent(ean)}`));
           draw();
         } catch (err) {
           alert(err instanceof ApiError ? err.message : 'Sem rede: tenta de novo.');
@@ -155,7 +167,7 @@ export async function productView(el, ean) {
   const anyPending = () => links.some((l) => l.status === 'pending');
   const pollLinks = async () => {
     try {
-      ({ product, purchases = [], links = [] } = await api(`product/${encodeURIComponent(ean)}`));
+      ({ product, purchases = [], links = [], online = [] } = await api(`product/${encodeURIComponent(ean)}`));
     } catch { /* offline: try again */ }
     if (!anyPending()) { draw(); return; }
     if (Date.now() - started > 3 * 60 * 1000) { gaveUp = true; draw(); return; }

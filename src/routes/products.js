@@ -64,7 +64,10 @@ function productRoutes(db, events, { matcherEnabled = false } = {}) {
                 FROM online_prices o WHERE o.ean = l.ean AND o.chain = l.chain ORDER BY o.day DESC LIMIT 1) AS latest
       FROM chain_links l WHERE l.ean = ? ORDER BY l.chain`).all(product.ean)
       .map((l) => ({ ...l, latest: l.latest ? JSON.parse(l.latest) : null }));
-    res.json({ product, purchases, links, matcher_enabled: matcherEnabled });
+    // Online price history (last 400 days) for the trend and the graph.
+    const online = db.prepare(`SELECT chain, day, price_cents, promo FROM online_prices
+      WHERE ean = ? AND day >= date('now', '-400 days') ORDER BY day`).all(product.ean);
+    res.json({ product, purchases, links, online, matcher_enabled: matcherEnabled });
   });
 
   return r;
