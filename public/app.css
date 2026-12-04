@@ -197,3 +197,5 @@ input[type=checkbox][role=switch]::after { content: ''; position: absolute; top:
 input[type=checkbox][role=switch]:checked { background: var(--brand); }
 input[type=checkbox][role=switch]:checked::after { left: 23px; }
 input[type=checkbox][role=switch]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.problems { list-style: none; padding: 0; margin: 4px 0 8px; color: var(--danger); }
+.ok { color: var(--brand); margin: 4px 0 8px; }

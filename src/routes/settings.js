@@ -1,5 +1,6 @@
 const express = require('express');
 const { wants, setWant, checkUnsubscribe, EMAIL_CHANNELS } = require('../settings');
+const { healthDetails } = require('../health');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -9,6 +10,8 @@ function settingsRoutes(db) {
     const u = db.prepare('SELECT email FROM users WHERE id = ?').get(req.user.id);
     res.json({ email: u.email, channels: Object.entries(EMAIL_CHANNELS).map(([channel, label]) => ({ channel, label, enabled: wants(db, req.user.id, channel) })) });
   });
+  // Logged-in users only (this router sits behind requireUser).
+  r.get('/health/details', (req, res) => res.json(healthDetails(db)));
   r.post('/settings/:channel', express.json(), (req, res) => {
     if (!EMAIL_CHANNELS[req.params.channel] || typeof (req.body && req.body.enabled) !== 'boolean') return res.status(400).json({ error: 'bad_request' });
     setWant(db, req.user.id, req.params.channel, req.body.enabled);
