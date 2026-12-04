@@ -1,0 +1,86 @@
+// Preços app shell: hash routes, bottom bar, "who are you", online/offline state.
+import { api, ApiError } from './api.mjs';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const view = $('#view');
+
+export const state = { user: null, online: navigator.onLine };
+
+const routes = new Map();
+export function route(name, render) { routes.set(name, render); }
+
+function currentRoute() {
+  const [name, ...args] = (location.hash.replace(/^#\/?/, '') || 'digitalizar').split('/');
+  return { name, args: args.map(decodeURIComponent) };
+}
+
+let cleanup = null;
+async function render() {
+  if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
+  const { name, args } = currentRoute();
+  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('active', a.dataset.route === name);
+  const fn = routes.get(name) || routes.get('digitalizar');
+  view.replaceChildren();
+  cleanup = (await fn(view, ...args)) || null;
+}
+
+export function go(hash) {
+  if (location.hash === hash) render(); else location.hash = hash;
+}
+
+function setOnline(on) {
+  state.online = on;
+  $('#offline').hidden = on;
+}
+
+// The last known user is kept on the phone, so the app still knows who you are without signal.
+function rememberUser(user) {
+  state.user = user;
+  $('#who').textContent = user ? user.name : '';
+  try { if (user) localStorage.setItem('pj_user', JSON.stringify(user)); else localStorage.removeItem('pj_user'); } catch { /* private mode */ }
+}
+
+function lastKnownUser() {
+  try { return JSON.parse(localStorage.getItem('pj_user')); } catch { return null; }
+}
+
+async function whoAmI() {
+  try {
+    rememberUser(await api('me'));
+    return true;
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.status !== 401) { rememberUser(lastKnownUser()); return true; } // offline: keep going
+    rememberUser(null);
+    await chooseUser();
+    return false;
+  }
+}
+
+async function chooseUser() {
+  const users = await api('users');
+  const dlg = $('#choose-user');
+  const list = $('#choose-user .names');
+  list.replaceChildren(...users.map((u) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = u.name;
+    b.addEventListener('click', async () => {
+      rememberUser(await api('me', { method: 'POST', body: { user_id: u.id } }));
+      dlg.close();
+      render();
+    });
+    return b;
+  }));
+  if (!users.length) list.textContent = 'Ainda não há utilizadores. Adiciona-os no servidor (scripts/add-user.js).';
+  dlg.showModal();
+}
+
+export async function start() {
+  addEventListener('online', () => setOnline(true));
+  addEventListener('offline', () => setOnline(false));
+  setOnline(navigator.onLine);
+  addEventListener('hashchange', render);
+  fetch('health').then((r) => r.json()).then((h) => { $('#version').textContent = `v${h.version}`; }).catch(() => setOnline(false));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (await whoAmI()) render();
+}

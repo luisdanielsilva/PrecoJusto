@@ -24,7 +24,7 @@ test('unknown paths answer 404 as JSON', async (t) => {
   assert.deepStrictEqual(await res.json(), { error: 'not_found' });
 });
 
-test('GET / serves the hello page in Portuguese', async (t) => {
+test('GET / serves the app shell in Portuguese', async (t) => {
   const server = createApp().listen(0, '127.0.0.1');
   t.after(() => server.close());
   await new Promise((resolve) => server.once('listening', resolve));
@@ -32,5 +32,6 @@ test('GET / serves the hello page in Portuguese', async (t) => {
   assert.strictEqual(res.status, 200);
   const html = await res.text();
   assert.match(html, /lang="pt-PT"/);
-  assert.match(html, /Preços — olá/);
+  assert.match(html, /<title>Preços<\/title>/);
+  assert.match(html, /js\/main\.mjs/);
 });

@@ -1,0 +1,44 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { startApp } = require('./helpers');
+
+test('the shell, manifest, icons and service worker are served', async (t) => {
+  const { get } = await startApp(t);
+  const html = await (await get('/')).text();
+  assert.match(html, /<html lang="pt-PT">/);
+  assert.match(html, /rel="manifest" href="manifest.webmanifest"/);
+  assert.match(html, /rel="apple-touch-icon" href="icons\/icon-180.png"/);
+  const manifest = await get('/manifest.webmanifest');
+  assert.match(manifest.headers.get('content-type'), /manifest\+json/);
+  const m = await manifest.json();
+  assert.strictEqual(m.display, 'standalone');
+  assert.strictEqual(m.name, 'Preços');
+  for (const icon of ['icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png']) {
+    const r = await get(`/${icon}`);
+    assert.strictEqual(r.status, 200, icon);
+    assert.match(r.headers.get('content-type'), /image\/png/);
+  }
+  const sw = await get('/sw.js');
+  assert.strictEqual(sw.headers.get('cache-control'), 'no-cache');
+  const body = await sw.text();
+  assert.match(body, /const VERSION = "[0-9a-f]{12}";/);
+  assert.doesNotMatch(body, /__VERSION__|__SHELL__/);
+});
+
+test('every file the service worker caches exists', async (t) => {
+  const { get } = await startApp(t);
+  const body = await (await get('/sw.js')).text();
+  const urls = JSON.parse(/const SHELL = (\[.*\]);/.exec(body)[1]);
+  for (const u of urls) assert.strictEqual((await get(`/${u.replace(/^\.\//, '')}`)).status, 200, u);
+});
+
+test('pt-PT formatting helpers', async () => {
+  const { formatPrice, formatDay, todayLisbon } = await import('../public/js/format.mjs');
+  assert.strictEqual(formatPrice(105).replace(/\s/g, ' '), '1,05 €');
+  assert.strictEqual(formatPrice(1234567).replace(/\s/g, ' '), '12 345,67 €');
+  assert.strictEqual(formatPrice(null), '');
+  assert.strictEqual(formatDay('2026-12-03'), '03/12/26');
+  assert.strictEqual(formatDay('bad'), '');
+  assert.strictEqual(todayLisbon(new Date('2026-06-30T23:30:00Z')), '2026-07-01'); // summer time, UTC+1
+  assert.strictEqual(todayLisbon(new Date('2026-12-31T23:30:00Z')), '2026-12-31'); // winter, UTC+0
+});
