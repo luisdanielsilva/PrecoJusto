@@ -12,7 +12,8 @@ function proposeBasket(db, { city = DEFAULT_CITY, minChains = 3, days = 60, maxI
     FROM purchases p JOIN stores s ON s.id = p.store_id JOIN products pr ON pr.ean = p.ean
     WHERE p.status = 'verified' AND p.deleted_at IS NULL AND p.day >= ? AND COALESCE(s.city, ?) = ? AND s.chain != 'other'
     GROUP BY p.ean HAVING chains >= ? ORDER BY chains DESC, prices DESC`).all(since, DEFAULT_CITY, city, minChains);
-  const items = rows.filter((r) => !isOwnBrand(r.brand, r.name)).slice(0, maxItems);
+  const { ownBrandChain } = require('./brands');
+  const items = rows.filter((r) => !isOwnBrand(r.brand, r.name) && !ownBrandChain(db, r.ean)).slice(0, maxItems);
   return { city, items: items.map((r) => ({ ean: r.ean, qty: 1, name: r.name, brand: r.brand, chains: r.chains })) };
 }
 
