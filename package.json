@@ -17,5 +17,8 @@
     "@zxing/library": "^0.21.3",
     "better-sqlite3": "^12.11.1",
     "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8"
   }
 }
