@@ -5,6 +5,7 @@ import { formatPrice, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
 import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
+import { prefillFor } from '../prefill.mjs';
 import { readPosition, locationRefused, locationExplained, markExplained, nearestStore } from '../geo.mjs';
 
 export function newClientId() {
@@ -27,6 +28,7 @@ export async function priceView(el, ean) {
       <p class="near-note muted" hidden></p>
       <label for="price">Preço pago</label>
       <input id="price" inputmode="decimal" autocomplete="off" placeholder="ex.: 1,05" enterkeyhint="done">
+      <p class="prefill-note" hidden></p>
       <p class="preview muted" aria-live="polite"></p>
       <label for="day">Data</label>
       <input id="day" type="date" value="${today}" max="${today}">
@@ -40,9 +42,10 @@ export async function priceView(el, ean) {
   const msg = form.querySelector('.form-msg');
   const showError = (t) => { msg.hidden = false; msg.textContent = t; };
 
-  api(`product/${encodeURIComponent(ean)}`).then(({ product }) => {
-    form.querySelector('.product-name').textContent = product.name || 'Produto sem nome';
-  }).catch(() => { form.querySelector('.product-name').textContent = 'Produto'; });
+  const productReady = api(`product/${encodeURIComponent(ean)}`).then((data) => {
+    form.querySelector('.product-name').textContent = data.product.name || 'Produto sem nome';
+    return data;
+  }).catch(() => { form.querySelector('.product-name').textContent = 'Produto'; return null; });
 
   let store = null;
   const slot = form.querySelector('.store-slot');
@@ -62,12 +65,39 @@ export async function priceView(el, ean) {
   });
   form.position = position;
 
+  // Prefill with the online price of the chain you're in (#50): same chain, today or yesterday, clearly labelled.
+  let prefilledText = null;
+  const applyPrefill = async () => {
+    const [data, picker] = await Promise.all([productReady, storeReady.catch(() => null)]);
+    if (!data || !picker || fix) return;
+    const s = picker.stores.find((x) => x.id === picker.value());
+    const note = form.querySelector('.prefill-note');
+    const p = s && prefillFor(data.links, s.chain, today);
+    const input = form.querySelector('#price');
+    if (!p) {
+      if (prefilledText !== null && input.value === prefilledText) input.value = '';
+      prefilledText = null;
+      note.hidden = true;
+      input.dispatchEvent(new Event('input'));
+      return;
+    }
+    if (input.value && input.value !== prefilledText) return; // never overwrite what the person typed
+    prefilledText = (p.price_cents / 100).toFixed(2).replace('.', ',');
+    input.value = prefilledText;
+    input.dispatchEvent(new Event('input'));
+    note.hidden = false;
+    note.textContent = `Preço online ${p.chain} ${p.day === today ? 'hoje' : 'ontem'}${p.promo ? ' (promoção)' : ''}: confirma na prateleira.`;
+  };
+  form.querySelector('.store-slot').addEventListener('change', applyPrefill);
+  storeReady.then(applyPrefill).catch(() => {});
+
   // Nearest store within 200 m, worked out here on the phone (#49). Nothing about the position is sent anywhere.
   Promise.all([position, storeReady]).then(([pos, picker]) => {
     if (!pos || !picker || fix) return;
     const near = nearestStore(picker.stores, pos, 200);
     if (!near) return;
     picker.set(near.store.id);
+    applyPrefill();
     const note = form.querySelector('.near-note');
     note.hidden = false;
     note.innerHTML = `Estás no ${esc(near.store.name)}? <button type="button" class="link change-store">Mudar</button>`;
@@ -97,7 +127,8 @@ export async function priceView(el, ean) {
     if (day > today) return showError('A data não pode ser no futuro.');
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
-    const r = await savePurchase({ client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day });
+    const prefill_accepted = prefilledText === null ? undefined : priceInput.value.trim() === prefilledText;
+    const r = await savePurchase({ client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day, prefill_accepted });
     if (r.status === 'rejected') { button.disabled = false; showError(r.message); return; }
     rememberStore(storeId);
     toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 2500 : 4000);
