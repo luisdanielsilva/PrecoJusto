@@ -24,6 +24,15 @@ async function render() {
   cleanup = (await fn(view, ...args)) || null;
 }
 
+export function toast(text, ms = 2500) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.setAttribute('role', 'status');
+  t.textContent = text;
+  document.body.append(t);
+  setTimeout(() => t.remove(), ms);
+}
+
 export function go(hash) {
   if (location.hash === hash) render(); else location.hash = hash;
 }

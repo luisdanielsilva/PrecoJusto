@@ -71,3 +71,13 @@ input { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid var
 .form-msg { margin: 0; }
 button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--brand); font: inherit; text-decoration: underline; }
 .name-form .hint { margin: -4px 0 0; font-size: .85rem; }
+
+/* price form */
+.price-form { display: grid; gap: 6px; }
+.price-form label { font-weight: 600; margin-top: 8px; }
+.price-form .preview { margin: 0; min-height: 1.4em; }
+.price-form button[type=submit] { margin-top: 12px; }
+select { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); min-height: 44px; width: 100%; }
+#price { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px); z-index: 5;
+  background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: .95rem; box-shadow: 0 4px 16px rgb(0 0 0 / .2); }
