@@ -5,6 +5,8 @@ const { median, addDays } = require('../../public/js/stats.mjs');
 const { formatPrice, formatDay } = require('../../public/js/format.mjs');
 const { sendMail } = require('../mail');
 const { wants, unsubscribeUrl } = require('../settings');
+const { isContributorUser } = require('../access');
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -54,11 +56,12 @@ function buildDropEmail({ name, drops, appUrl, footer = '', unsubscribe = '' }) 
 }
 
 async function sendDrops(db, { today, appUrl = process.env.APP_URL || '', send = sendMail, secret = process.env.COOKIE_SECRET || 'dev',
-  wantsEmail = (userId, c) => wants(db, userId, c) } = {}) {
+  wantsEmail = (userId, c) => wants(db, userId, c), eligible = (userId) => isContributorUser(db, userId), gapMs = 600 } = {}) {
 
-  const counts = { users: 0, sent: 0, no_drops: 0, already_today: 0, not_sent: 0, opted_out: 0 };
+  const counts = { users: 0, sent: 0, no_drops: 0, already_today: 0, not_sent: 0, opted_out: 0, not_contributor: 0 };
   for (const u of db.prepare('SELECT id, name, email FROM users WHERE email IS NOT NULL').all()) {
     counts.users += 1;
+    if (!eligible(u.id)) { counts.not_contributor += 1; continue; }
     if (!wantsEmail(u.id, 'drops')) { counts.opted_out += 1; continue; }
     if (db.prepare("SELECT 1 FROM email_log WHERE user_id = ? AND kind = 'drops' AND key = ?").get(u.id, today)) { counts.already_today += 1; continue; }
     const drops = findDrops(db, u.id, { today });
@@ -71,6 +74,7 @@ async function sendDrops(db, { today, appUrl = process.env.APP_URL || '', send =
       for (const d of drops) db.prepare('INSERT OR REPLACE INTO drop_log (user_id, ean, chain, price_cents, day) VALUES (?, ?, ?, ?, ?)').run(u.id, d.ean, d.chain, d.price_cents, today);
     })();
     counts.sent += 1;
+    if (gapMs) await pause(gapMs);
   }
   return counts;
 }

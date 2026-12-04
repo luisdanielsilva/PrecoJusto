@@ -39,7 +39,7 @@ test('unsubscribe: GET only asks; POST turns off that one email for that one use
 
 test('emails: turned-off emails are not sent; sent ones carry the unsubscribe link and one-click headers', async (t) => {
   const { db } = await startApp(t, { users: [{ name: 'Ana' }] });
-  db.prepare("UPDATE users SET email = 'ana@example.com'").run();
+  db.prepare("UPDATE users SET email = 'ana@example.com', tailscale_login = 'a@x'").run();
   for (const [ean, c, p] of [['1000000000001', 100, 110], ['1000000000002', 200, 190]]) {
     db.prepare('INSERT INTO products (ean, name) VALUES (?, ?)').run(ean, `P${ean.slice(-1)}`);
     setBasketItem(db, 1, ean, 'add');
