@@ -37,11 +37,14 @@ export async function priceView(el, ean) {
       <input id="day" type="date" value="${today}" max="${today}">
       <p class="form-msg error" hidden></p>
       <button type="submit">Guardar preço</button>
+      <button type="button" class="secondary cancel">Cancelar</button>
     </form>`;
   const form = el.querySelector('form');
   // "Corrigir" from the outbox: the refused purchase comes back to this form.
   const fix = (() => { try { return JSON.parse(sessionStorage.getItem('pj_fix')); } catch { return null; } })();
   sessionStorage.removeItem('pj_fix');
+  // Not saving after all: nothing is kept (typed price, label photo) and the scanner opens for the next label.
+  form.querySelector('.cancel').addEventListener('click', () => go('#/digitalizar'));
   const msg = form.querySelector('.form-msg');
   const showError = (t) => { msg.hidden = false; msg.textContent = t; };
 
