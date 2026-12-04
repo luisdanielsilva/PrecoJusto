@@ -2,6 +2,7 @@ import { api, ApiError } from '../api.mjs';
 import { normalise } from '../barcode.mjs';
 import { startScanner, cameraErrorMessage } from '../scanner.mjs';
 import { go } from '../app.mjs';
+import { nearBanner } from '../near-banner.mjs';
 
 // Validates on the phone, registers the product, opens its screen. Works offline (product screen shows the barcode only).
 export async function openCode(code, showError) {
@@ -30,6 +31,7 @@ export function scanView(el) {
         <button type="submit">Abrir produto</button>
       </form>
     </section>`;
+  nearBanner(el).catch(() => {});
   const msg = el.querySelector('.scan-msg');
   const showError = (text) => { msg.textContent = text; msg.classList.add('error'); };
   const showInfo = (text) => { msg.textContent = text; msg.classList.remove('error'); };

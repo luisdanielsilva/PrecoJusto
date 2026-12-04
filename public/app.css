@@ -181,3 +181,9 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .cost .headline { margin: 4px 0 8px; }
 .cost li.best { font-weight: 600; }
 .small { font-size: .8rem; margin: 4px 0 0; }
+
+/* near-store banner */
+.near-banner { border-color: var(--brand); padding: 0; overflow: hidden; }
+.banner-head { width: 100%; text-align: left; background: none; color: var(--fg); padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; border-radius: 0; }
+.banner-head span { color: var(--muted); font-size: .9rem; }
+.banner-body { padding: 0 16px 12px; }
