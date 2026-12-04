@@ -40,6 +40,12 @@
     <h2 style="margin:0">Quem és tu?</h2>
     <p class="muted" style="margin:.4rem 0 0">Só é preciso uma vez neste telemóvel.</p>
     <div class="names"></div>
+    <form class="email-login">
+      <p class="muted" style="margin:14px 0 6px">Ou entra com o teu email (recebes um link):</p>
+      <input type="email" name="email" autocomplete="email" placeholder="o.teu@email.pt" required>
+      <button type="submit">Enviar link</button>
+      <p class="login-msg muted" aria-live="polite"></p>
+    </form>
   </dialog>
   <script type="module" src="js/main.mjs"></script>
 </body>

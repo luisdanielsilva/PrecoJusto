@@ -82,7 +82,18 @@ async function chooseUser() {
     });
     return b;
   }));
-  if (!users.length) list.textContent = 'Ainda não há utilizadores. Adiciona-os no servidor (scripts/add-user.js).';
+  if (!users.length) list.textContent = '';
+  const form = dlg.querySelector('.email-login');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = form.querySelector('.login-msg');
+    try {
+      const r = await api('auth/request', { method: 'POST', body: { email: form.email.value } });
+      msg.textContent = r.message;
+    } catch (err) {
+      msg.textContent = err instanceof ApiError ? err.message : 'Sem rede: tenta de novo.';
+    }
+  };
   dlg.showModal();
 }
 

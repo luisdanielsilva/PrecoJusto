@@ -8,13 +8,14 @@ const { storeRoutes } = require('./routes/stores');
 const { purchaseRoutes } = require('./routes/purchases');
 const { basketRoutes } = require('./routes/basket');
 const { settingsRoutes, unsubscribeRoutes } = require('./routes/settings');
+const { authRoutes } = require('./auth');
 const { buildServiceWorker } = require('./pwa');
 const { attachOff } = require('./off');
 const { attachChainLinks } = require('./chain-links');
 const { internalRoutes } = require('./internal');
 const { attachMatcherTrigger } = require('./matcher/trigger');
 
-function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {} } = {}) {
+function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {}, auth = {} } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.db = db;
@@ -58,6 +59,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     // Internal endpoints first: they don't go through the phone identity checks.
     app.use('/api/internal', internalRoutes(db, internalToken));
     app.use(unsubscribeRoutes(db, cookieSecret));
+    app.use(authRoutes(db, { secureCookies, ...auth }));
     const api = express.Router();
     api.use(identify(db, cookieSecret));
     api.use(identityRoutes(db, cookieSecret, { secureCookies }));
