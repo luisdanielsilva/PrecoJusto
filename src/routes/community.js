@@ -16,6 +16,8 @@ function communityRoutes(db) {
       return res.json({ level, teaser: { chains: byChain.size, prices: weeks.reduce((s, w) => s + w.n, 0) },
         message: 'Guarda um preço verificado para veres os preços da comunidade em todas as lojas.' });
     }
+    const { countViews, ownersOf } = require('../impact');
+    if (weeks.length) countViews(db, ownersOf(db, req.params.ean), req.user.id);
     res.json({ level, city: DEFAULT_CITY, chains: [...byChain].map(([chain, h]) => ({ chain, latest: h.at(-1), history: h }))
       .sort((a, b) => a.latest.median_cents - b.latest.median_cents) });
   });

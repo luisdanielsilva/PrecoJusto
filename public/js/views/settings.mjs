@@ -55,6 +55,17 @@ export async function settingsView(el) {
   const card = el.querySelector('.settings');
   let s;
   try { s = await api('settings'); } catch { card.innerHTML = '<h2>Definições</h2><p class="muted">Sem rede.</p>'; return; }
+  const imp = await api('profile').catch(() => null);
+  if (imp) {
+    const box = document.createElement('section');
+    box.className = 'card impact';
+    box.innerHTML = `<h2>O teu impacto</h2>
+      <p class="headline">Os teus preços foram vistos <strong>${imp.views_this_month.toLocaleString('pt-PT')}</strong> ${imp.views_this_month === 1 ? 'vez' : 'vezes'} este mês.</p>
+      <div class="stats"><div class="stat"><span class="muted">Pontos</span><strong>${imp.points_total}</strong><span class="muted">${imp.points_this_month} este mês</span></div>
+      <div class="stat"><span class="muted">Preços verificados</span><strong>${imp.verified_prices}</strong></div>
+      <div class="stat"><span class="muted">Lojas</span><strong>${imp.stores}</strong></div></div>`;
+    el.prepend(box);
+  }
   card.innerHTML = `
     <h2>Definições</h2>
     <h3 class="section">Emails</h3>
