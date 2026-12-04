@@ -6,6 +6,7 @@ const { todayLisbon } = require('../../public/js/format.mjs');
 const CLIENT_ID = /^[A-Za-z0-9-]{8,64}$/;
 const path = require('node:path');
 const { savePhoto, PHOTO_DIR, MAX_BYTES } = require('../photos');
+const { checkOutlier } = require('../pool');
 
 function validDay(day, today) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
@@ -48,7 +49,9 @@ function purchaseRoutes(db) {
 
     const prefill = b.prefill_accepted === true ? 1 : b.prefill_accepted === false ? 0 : null;
     const { lastInsertRowid } = insert.run({ client_id: b.client_id, user_id: req.user.id, ean: b.ean, store_id: b.store_id, price_cents: cents, day, prefill_accepted: prefill });
-    res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid) });
+    const check = checkOutlier(db, lastInsertRowid);
+    req.app.locals.events?.emit('purchase:created', lastInsertRowid);
+    res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid), flagged: check ? check.flagged : false });
   });
 
   // A shelf-label photo for your own purchase (in-app camera, JPEG). It makes the proof "label_photo".
