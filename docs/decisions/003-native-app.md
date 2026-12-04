@@ -34,6 +34,5 @@ What already works **without** a native app (built in #61, #93, #94):
 **Option 1 now, option 2 later if wanted.** The timed push (#94) and the in-store banner (#61) already cover most of
 the value with no cost, no review and no "Always" location prompt. Decide again after a month of real use.
 
-## Decision needed from the owner
-- [ ] Option 1 / 2 / 3
-- [ ] If 2 or 3: Apple account as individual (your name shown) or company
+## Decision (owner, 2026-12-04)
+- [x] **Option 1: no native app for now.** Steps 096–102 move to "later"; decide again after real use of Part 2.
