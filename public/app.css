@@ -139,3 +139,8 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .matched { font-size: .85rem; }
 .matched a { color: inherit; }
 .matched .wrong { font-size: .85rem; color: var(--danger); }
+
+.card-inset { background: var(--bg); border-radius: 12px; padding: 12px; margin: 6px 0; }
+.card-inset p { margin: 0 0 10px; }
+.row-buttons { display: flex; gap: 8px; }
+.row-buttons button { flex: 1; }

@@ -5,6 +5,7 @@ import { formatPrice, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
 import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
+import { readPosition, locationRefused, locationExplained, markExplained } from '../geo.mjs';
 
 export function newClientId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -17,6 +18,11 @@ export async function priceView(el, ean) {
     <form class="card price-form" novalidate>
       <h2 class="product-name">…</h2>
       <p class="muted ean">Código ${esc(ean)}</p>
+      <div class="geo-explain card-inset" hidden>
+        <p><strong>Saber em que loja estás?</strong><br>
+        <span class="muted">Usamos a localização só para escolher a loja. Fica no telemóvel: nunca é enviada.</span></p>
+        <div class="row-buttons"><button type="button" class="geo-yes">Usar localização</button><button type="button" class="secondary geo-no">Agora não</button></div>
+      </div>
       <div class="store-slot"><p class="muted">A carregar lojas…</p></div>
       <label for="price">Preço pago</label>
       <input id="price" inputmode="decimal" autocomplete="off" placeholder="ex.: 1,05" enterkeyhint="done">
@@ -42,6 +48,17 @@ export async function priceView(el, ean) {
   slot.addEventListener('change', () => { msg.hidden = true; });
   storePicker(slot, { preselect: fix && fix.ean === ean ? fix.store_id : undefined }).then((s) => { store = s; })
     .catch(() => { form.querySelector('.store-slot').innerHTML = '<p class="error">Não foi possível carregar as lojas.</p>'; });
+
+  // Location, once per form (#47). The first time, a short explanation before the iPhone's own question.
+  const geoBox = form.querySelector('.geo-explain');
+  const position = new Promise((resolve) => {
+    if (!('geolocation' in navigator) || locationRefused()) { resolve(null); return; }
+    if (locationExplained()) { readPosition().then(resolve); return; }
+    geoBox.hidden = false;
+    geoBox.querySelector('.geo-yes').addEventListener('click', () => { markExplained(); geoBox.hidden = true; readPosition().then(resolve); });
+    geoBox.querySelector('.geo-no').addEventListener('click', () => { markExplained(); geoBox.hidden = true; resolve(null); });
+  });
+  form.position = position;
 
   const priceInput = form.querySelector('#price');
   if (fix && fix.ean === ean) {
