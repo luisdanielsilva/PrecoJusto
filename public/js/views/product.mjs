@@ -21,4 +21,19 @@ export async function productView(el, ean) {
     ${offline ? '<p class="muted">Sem rede: os detalhes aparecem quando houver ligação.</p>' : ''}
     <button type="button" class="save-price">Guardar preço</button>`;
   card.querySelector('.save-price').addEventListener('click', () => go(`#/preco/${encodeURIComponent(ean)}`));
+
+  // The name comes from Open Food Facts in the background: ask again for a few seconds.
+  let timer = null;
+  let tries = 0;
+  const poll = async () => {
+    tries += 1;
+    try {
+      const { product: p } = await api(`product/${encodeURIComponent(ean)}`);
+      if (p.name) card.querySelector('.product-name').textContent = p.name;
+      if (p.off_status !== 'unknown' || tries >= 6) return;
+    } catch { return; }
+    timer = setTimeout(poll, 1500);
+  };
+  if (product && product.off_status === 'unknown') timer = setTimeout(poll, 1500);
+  return () => clearTimeout(timer);
 }
