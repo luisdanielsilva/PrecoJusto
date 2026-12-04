@@ -6,6 +6,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 dest="$HOME/.config/systemd/user"
 mkdir -p "$dest"
 for unit in "$here"/deploy/systemd/*.service "$here"/deploy/systemd/*.timer; do
+  # template units (name@.service) are installed but not enabled
   [ -e "$unit" ] || continue
   install -m 644 "$unit" "$dest/"
 done

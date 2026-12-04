@@ -1,5 +1,6 @@
 # User-level unit (systemctl --user). Needs once: sudo loginctl enable-linger deploy
 [Unit]
+OnFailure=precojusto-alert@%n.service
 Description=Preços app server
 After=network-online.target
 
