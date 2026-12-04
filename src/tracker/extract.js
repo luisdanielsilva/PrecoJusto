@@ -13,6 +13,42 @@ function isBlocked(status, html = '') {
   return /<title>\s*(Just a moment|Attention Required|Access denied)/i.test(html) || /challenges\.cloudflare\.com|_cf_chl_opt/.test(html);
 }
 
+// The main product's block on a Pingo Doce page: from the <h1> to the first price block after it.
+// Recommendation tiles further down have their own prices and promotions and must be ignored.
+function pingoDoceMainBlock(html) {
+  const h1 = html.indexOf('<h1');
+  if (h1 < 0) return '';
+  const prices = html.indexOf('<div class="prices">', h1);
+  if (prices < 0) return html.slice(h1, h1 + 4000);
+  const end = html.indexOf('</div> </div>', prices);
+  return html.slice(h1, end > 0 ? end + 13 : prices + 2000);
+}
+
+// "Promoção até 07/12" → "2026-12-07" (the next such date from `today`).
+function promoUntil(block, today = new Date()) {
+  const m = /Promo(?:ç|&ccedil;)(?:ã|&atilde;)o at(?:é|&eacute;) (\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(block);
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  let year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : today.getUTCFullYear();
+  if (!m[3] && (month < today.getUTCMonth() + 1 - 6)) year += 1; // "até 05/01" seen in December
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+// Pingo Doce: price from data-gtm-info; old price and promotion end from the main product's own price block.
+function fromPingoDoce(html, today) {
+  const base = fromGtmInfo(html);
+  if (!base) return null;
+  const block = pingoDoceMainBlock(html);
+  const old = /strike-through list"[^>]*>\s*<span class="value" content="([\d.]+)"/.exec(block);
+  const oldCents = old ? toCents(old[1]) : null;
+  return {
+    ...base,
+    old_price_cents: oldCents && oldCents > base.price_cents ? oldCents : base.old_price_cents,
+    promo_until: oldCents && oldCents > base.price_cents ? promoUntil(block, today) : null,
+  };
+}
+
 // Pingo Doce: data-gtm-info on the product page.
 function fromGtmInfo(html) {
   for (const m of html.matchAll(/data-gtm-info="([^"]*)"/g)) {
@@ -62,9 +98,9 @@ function fromMeta(html) {
 }
 
 // Chain-specific reader first, then the standard places.
-function extractPrice(html, chain) {
-  const first = chain === 'Pingo Doce' ? fromGtmInfo : chain === 'Continente' ? fromTileImpression : () => null;
+function extractPrice(html, chain, { today } = {}) {
+  const first = chain === 'Pingo Doce' ? (h) => fromPingoDoce(h, today) : chain === 'Continente' ? fromTileImpression : () => null;
   return first(html) || fromJsonLd(html) || fromMeta(html);
 }
 
-module.exports = { extractPrice, isBlocked, fromGtmInfo, fromTileImpression, fromJsonLd, fromMeta };
+module.exports = { extractPrice, isBlocked, fromPingoDoce, promoUntil, fromGtmInfo, fromTileImpression, fromJsonLd, fromMeta };
