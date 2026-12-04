@@ -28,3 +28,48 @@ function checkOutlier(db, purchaseId) {
 }
 
 module.exports = { referenceMedian, checkOutlier, now };
+
+// ---- verification (#81) ----
+const VERIFY_WINDOW_DAYS = 7;
+const VERIFY_TOLERANCE = 0.02;
+const PHOTO_KEEP_AFTER_VERIFIED_DAYS = 30;
+
+function markVerified(db, id, reason) {
+  const p = db.prepare('SELECT * FROM purchases WHERE id = ?').get(id);
+  if (!p || p.status !== 'pending') return false; // flagged stays flagged; verified stays verified
+  const at = now();
+  const deleteAfter = p.photo_path ? new Date(Date.now() + PHOTO_KEEP_AFTER_VERIFIED_DAYS * 86400000).toISOString().replace(/\.\d+Z$/, 'Z') : p.photo_delete_after;
+  db.prepare("UPDATE purchases SET status = 'verified', verified_at = ?, status_reason = ?, photo_delete_after = ? WHERE id = ?").run(at, reason, deleteAfter, id);
+  if (p.user_id > 0) db.prepare('UPDATE users SET last_contribution = ? WHERE id = ? AND (last_contribution IS NULL OR last_contribution < ?)').run(at, p.user_id, at);
+  return true;
+}
+
+// Rules: a receipt; or a second person's price for the same product and store within 7 days and 2 %;
+// (a label photo whose read price matches is applied by verifyByLabel, #121). A flagged price is never verified.
+function runVerification(db, id) {
+  const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND deleted_at IS NULL').get(id);
+  if (!p || p.status !== 'pending') return { verified: false };
+  if (p.proof === 'receipt') return { verified: markVerified(db, id, 'receipt'), rule: 'receipt' };
+  const day = (d, n) => new Date(new Date(`${d}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const others = db.prepare(`SELECT * FROM purchases WHERE ean = ? AND store_id = ? AND user_id != ? AND id != ? AND deleted_at IS NULL
+    AND status != 'flagged' AND day BETWEEN ? AND ?`).all(p.ean, p.store_id, p.user_id, p.id, day(p.day, -VERIFY_WINDOW_DAYS), day(p.day, VERIFY_WINDOW_DAYS));
+  const match = others.find((o) => Math.abs(o.price_cents - p.price_cents) <= Math.max(o.price_cents, p.price_cents) * VERIFY_TOLERANCE);
+  if (match) {
+    markVerified(db, p.id, `confirmed by another person (#${match.id})`);
+    markVerified(db, match.id, `confirmed by another person (#${p.id})`);
+    return { verified: true, rule: 'second_person', with: match.id };
+  }
+  return { verified: false };
+}
+
+// #121 reads the label photo; when the read price equals the typed one, the price is verified.
+function verifyByLabel(db, id, readCents) {
+  const p = db.prepare('SELECT * FROM purchases WHERE id = ?').get(id);
+  if (!p || p.proof !== 'label_photo' || !Number.isInteger(readCents)) return { verified: false };
+  if (readCents !== p.price_cents) return { verified: false, mismatch: true };
+  return { verified: markVerified(db, id, 'label photo matches'), rule: 'label' };
+}
+
+module.exports.runVerification = runVerification;
+module.exports.verifyByLabel = verifyByLabel;
+module.exports.markVerified = markVerified;
