@@ -17,6 +17,8 @@ function boostEntry(db, p) {
   const earlier = db.prepare("SELECT 1 FROM purchases WHERE ean = ? AND store_id = ? AND status = 'verified' AND deleted_at IS NULL AND id != ? AND (verified_at < ? OR (verified_at = ? AND id < ?))")
     .get(p.ean, p.store_id, p.id, p.verified_at, p.verified_at, p.id);
   if (earlier) return null; // only the FIRST verified price of this product at this store
+  // #121: a label photo earns cents only once its read price matches the typed one (held back until it's read).
+  if (p.proof === 'label_photo' && p.label_check !== 'match' && require('./label-read').labelReadingOn()) return null;
   const pro = Boolean(db.prepare('SELECT is_pro FROM users WHERE id = ?').pluck().get(p.user_id));
   if (pro) {
     // Pro scanners are paid more, so every check must pass — otherwise nothing (not even the normal 5 c).

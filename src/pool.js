@@ -46,7 +46,7 @@ function markVerified(db, id, reason) {
 }
 
 // Rules: a receipt; or a second person's price for the same product and store within 7 days and 2 %;
-// (a label photo whose read price matches is applied by verifyByLabel, #121). A flagged price is never verified.
+// (a label photo whose read price matches is applied by verifyByLabel, from src/label-read.js, #121). A flagged price is never verified.
 function runVerification(db, id) {
   const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!p || p.status !== 'pending') return { verified: false };
