@@ -1,0 +1,7 @@
+[Unit]
+Description=Preços: daily price-drop email
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/drop-email.js
