@@ -26,4 +26,19 @@ export const median = (values) => {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 };
 
+// Trend for one chain: the latest online price (from the last 2 days) vs the median 150–210 days ago.
+// Promotion days are left out of the median; fewer than 5 prices in that window → not enough history.
+export function trend(history, chain, today) {
+  const rows = (history || []).filter((h) => h.chain === chain).sort((a, b) => a.day.localeCompare(b.day));
+  const latest = rows.at(-1);
+  if (!latest || latest.day < addDays(today, -1)) return { status: 'no_current_price' };
+  const from = addDays(today, -210);
+  const to = addDays(today, -150);
+  const past = rows.filter((h) => h.day >= from && h.day <= to && !h.promo).map((h) => h.price_cents);
+  if (past.length < 5) return { status: 'not_enough_history', current_cents: latest.price_cents, samples: past.length };
+  const before = median(past);
+  const pct = Math.round(((latest.price_cents - before) / before) * 1000) / 10;
+  return { status: 'ok', current_cents: latest.price_cents, before_cents: before, pct, direction: pct > 0 ? 'up' : pct < 0 ? 'down' : 'same' };
+}
+
 export { addDays };

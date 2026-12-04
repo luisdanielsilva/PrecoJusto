@@ -34,3 +34,27 @@ test('a deleted purchase never reaches the stats (the server leaves it out)', as
   assert.strictEqual(s.lowest.price_cents, 100);
   assert.strictEqual(s.last.price_cents, 100);
 });
+
+function series(fromDay, n, price, extra = {}) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push({ chain: 'Pingo Doce', day: new Date(new Date(`${fromDay}T12:00:00Z`).getTime() + i * 86400000).toISOString().slice(0, 10), price_cents: price, promo: 0, ...extra });
+  return out;
+}
+
+test('trend: up, down, equal, not enough history, promotions ignored, no current price', async () => {
+  const { trend } = await import('../public/js/stats.mjs');
+  const today = '2026-12-04';
+  // 150–210 days before 2026-12-04 is 2026-05-08 … 2026-07-07
+  const past = series('2026-06-01', 10, 100);
+  assert.deepStrictEqual(trend([...past, { chain: 'Pingo Doce', day: today, price_cents: 121, promo: 0 }], 'Pingo Doce', today),
+    { status: 'ok', current_cents: 121, before_cents: 100, pct: 21, direction: 'up' });
+  assert.strictEqual(trend([...past, { chain: 'Pingo Doce', day: today, price_cents: 90, promo: 0 }], 'Pingo Doce', today).pct, -10);
+  assert.strictEqual(trend([...past, { chain: 'Pingo Doce', day: '2026-12-03', price_cents: 100, promo: 0 }], 'Pingo Doce', today).direction, 'same');
+  assert.deepStrictEqual(trend([...series('2026-06-01', 4, 100), { chain: 'Pingo Doce', day: today, price_cents: 121 }], 'Pingo Doce', today),
+    { status: 'not_enough_history', current_cents: 121, samples: 4 });
+  // a 50 % promotion week in the window doesn't drag the median down
+  const withPromo = [...past, ...series('2026-06-20', 7, 50, { promo: 1 }), { chain: 'Pingo Doce', day: today, price_cents: 110, promo: 0 }];
+  assert.strictEqual(trend(withPromo, 'Pingo Doce', today).before_cents, 100);
+  assert.strictEqual(trend([...past, { chain: 'Pingo Doce', day: '2026-12-01', price_cents: 110 }], 'Pingo Doce', today).status, 'no_current_price');
+  assert.strictEqual(trend(past, 'Continente', today).status, 'no_current_price');
+});
