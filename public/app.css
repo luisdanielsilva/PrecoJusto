@@ -214,3 +214,14 @@ a.btn.secondary { background: var(--card); color: var(--fg); border: 1px solid v
 .lines li.ignored .link-top { opacity: .45; text-decoration: line-through; }
 .lines .results { width: 100%; }
 .receipt-review label { font-weight: 600; margin-top: 8px; }
+
+/* basket index chart */
+.index-chart svg { display: block; width: 100%; height: auto; }
+.index-chart .grid { stroke: var(--line); }
+.index-chart .tick { fill: var(--muted); font-size: 11px; }
+.index-chart .name, .index-chart .val { fill: var(--fg); font-size: 13px; font-variant-numeric: tabular-nums; }
+.index-chart .stem { stroke: var(--line); stroke-width: 2; }
+.index-chart .basket { stroke-width: 2; stroke-linejoin: round; }
+.index-chart .basket.incomplete { stroke-dasharray: 3 2; }
+.index-chart .row { cursor: pointer; outline: none; }
+.index-chart .row.on .name, .index-chart .row:focus-visible .name { font-weight: 700; }
