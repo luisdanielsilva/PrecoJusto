@@ -59,7 +59,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(identify(db, cookieSecret));
     api.use(identityRoutes(db, cookieSecret, { secureCookies }));
     api.use(requireUser); // every /api route below needs a known user
-    api.use(productRoutes(db, events));
+    api.use(productRoutes(db, events, { matcherEnabled: matcher.enabled ?? Boolean(process.env.MATCHER_MCP) }));
     api.use(storeRoutes(db));
     api.use(purchaseRoutes(db));
     app.use('/api', api);

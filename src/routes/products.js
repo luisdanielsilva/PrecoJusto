@@ -3,7 +3,7 @@ const express = require('express');
 const { normalise } = require('../barcode');
 const { needsLookup } = require('../off');
 
-function productRoutes(db, events) {
+function productRoutes(db, events, { matcherEnabled = false } = {}) {
   const r = express.Router();
   const insert = db.prepare('INSERT OR IGNORE INTO products (ean) VALUES (?)');
   const byEan = db.prepare('SELECT * FROM products WHERE ean = ?');
@@ -43,7 +43,13 @@ function productRoutes(db, events) {
       FROM purchases p JOIN users u ON u.id = p.user_id JOIN stores s ON s.id = p.store_id
       WHERE p.ean = ? AND p.deleted_at IS NULL
       ORDER BY p.day DESC, p.created_at DESC, p.id DESC`).all(product.ean);
-    res.json({ product, purchases });
+    const links = db.prepare(`
+      SELECT l.chain, l.status, l.pid, l.url, l.name, l.size, l.note,
+             (SELECT json_object('day', o.day, 'price_cents', o.price_cents, 'old_price_cents', o.old_price_cents, 'promo', o.promo)
+                FROM online_prices o WHERE o.ean = l.ean AND o.chain = l.chain ORDER BY o.day DESC LIMIT 1) AS latest
+      FROM chain_links l WHERE l.ean = ? ORDER BY l.chain`).all(product.ean)
+      .map((l) => ({ ...l, latest: l.latest ? JSON.parse(l.latest) : null }));
+    res.json({ product, purchases, links, matcher_enabled: matcherEnabled });
   });
 
   return r;
