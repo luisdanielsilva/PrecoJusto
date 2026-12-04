@@ -1,5 +1,6 @@
 import { api, ApiError } from '../api.mjs';
 import { go } from '../app.mjs';
+import { formatPrice, formatDay } from '../format.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -42,9 +43,10 @@ export async function productView(el, ean) {
   el.innerHTML = `<section class="card product"><p class="muted">A carregar…</p></section>`;
   const card = el.querySelector('.product');
   let product = null;
+  let purchases = [];
   let offline = false;
   try {
-    ({ product } = await api(`product/${encodeURIComponent(ean)}`));
+    ({ product, purchases = [] } = await api(`product/${encodeURIComponent(ean)}`));
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) { go('#/digitalizar'); return undefined; }
     offline = true;
@@ -68,6 +70,8 @@ export async function productView(el, ean) {
       ${offline ? '<p class="muted">Sem rede: os detalhes aparecem quando houver ligação.</p>' : ''}
       <div class="name-slot"></div>
       <button type="button" class="save-price">Guardar preço</button>
+      ${purchases.length ? `<h3 class="section">O que pagámos</h3><ul class="rows history">${purchases.map((x) => `
+        <li><span>${formatDay(x.day)} · ${esc(x.store_name)} · ${esc(x.user_name)}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
       ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
     const img = card.querySelector('img.photo');
     if (img) img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'photo placeholder' })); });
