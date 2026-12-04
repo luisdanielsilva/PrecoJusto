@@ -5,7 +5,7 @@ const { formatPrice } = require('../../public/js/format.mjs');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // → { subject, text, html } or null when no chain can be compared (then nothing is sent).
-function buildWeeklyEmail({ name, cost, appUrl, footer = '' }) {
+function buildWeeklyEmail({ name, cost, appUrl, footer = '', unsubscribe = '' }) {
   if (!cost || !cost.cheapest) return null;
   const { chain, saves_cents: saves, vs } = cost.cheapest;
   const compared = cost.chains.filter((c) => c.comparable).sort((a, b) => a.common_total_cents - b.common_total_cents);
@@ -26,6 +26,7 @@ function buildWeeklyEmail({ name, cost, appUrl, footer = '' }) {
     '\nPreços online de hoje ou ontem; confirma na prateleira.',
     `Abrir o Preços: ${appUrl}`,
     footer,
+    unsubscribe ? `Deixar de receber: ${unsubscribe}` : '',
   ].filter((l) => l !== '').join('\n').replace(/\u0000/g, '');
 
   const row = (cells, strong) => `<tr>${cells.map((c, k) => `<td style="padding:6px 0;${k ? 'text-align:right;' : ''}${strong ? 'font-weight:600;' : ''}border-bottom:1px solid #e6e8e7">${c}</td>`).join('')}</tr>`;
@@ -41,7 +42,7 @@ function buildWeeklyEmail({ name, cost, appUrl, footer = '' }) {
     `<span style="white-space:nowrap">−${formatPrice(Math.abs(i.gap))}</span><br><span style="color:#5f6661;font-size:12px;white-space:nowrap">no ${esc(i.gap > 0 ? chain : vs)}</span>`])).join('')}</table>` : ''}
   ${missing.length ? `<p style="margin:14px 0 0;color:#5f6661;font-size:13px">Sem preço online: ${missing.map(esc).join(', ')}.</p>` : ''}
   <p style="margin:22px 0 0"><a href="${esc(appUrl)}" style="display:inline-block;background:#0b7a3e;color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px">Abrir o Preços</a></p>
-  <p style="margin:18px 0 0;color:#5f6661;font-size:12px">Preços online de hoje ou ontem; confirma na prateleira. ${footer ? esc(footer) : ''}</p>
+  <p style="margin:18px 0 0;color:#5f6661;font-size:12px">Preços online de hoje ou ontem; confirma na prateleira. ${footer ? esc(footer) : ''}${unsubscribe ? ` <a href="${esc(unsubscribe)}" style="color:#5f6661">Deixar de receber</a>` : ''}</p>
 </div></body></html>`;
   return { subject, text, html };
 }

@@ -7,6 +7,7 @@ const { productRoutes } = require('./routes/products');
 const { storeRoutes } = require('./routes/stores');
 const { purchaseRoutes } = require('./routes/purchases');
 const { basketRoutes } = require('./routes/basket');
+const { settingsRoutes, unsubscribeRoutes } = require('./routes/settings');
 const { buildServiceWorker } = require('./pwa');
 const { attachOff } = require('./off');
 const { attachChainLinks } = require('./chain-links');
@@ -56,6 +57,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
   if (db) {
     // Internal endpoints first: they don't go through the phone identity checks.
     app.use('/api/internal', internalRoutes(db, internalToken));
+    app.use(unsubscribeRoutes(db, cookieSecret));
     const api = express.Router();
     api.use(identify(db, cookieSecret));
     api.use(identityRoutes(db, cookieSecret, { secureCookies }));
@@ -64,6 +66,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(storeRoutes(db));
     api.use(purchaseRoutes(db));
     api.use(basketRoutes(db));
+    api.use(settingsRoutes(db));
     app.use('/api', api);
   }
 
