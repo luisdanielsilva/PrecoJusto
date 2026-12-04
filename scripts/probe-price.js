@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { extractPrice, isBlocked } = require('../src/tracker/extract');
+const { appendLog } = require('../src/logfile');
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 const chainOf = (url) => (/pingodoce\.pt/.test(url) ? 'Pingo Doce' : /continente\.pt/.test(url) ? 'Continente' : 'other');
@@ -26,6 +27,6 @@ const chainOf = (url) => (/pingodoce\.pt/.test(url) ? 'Pingo Doce' : /continente
       line.error = err.message;
     }
     console.log(JSON.stringify(line));
-    fs.appendFileSync(path.join(logDir, 'probes.log'), `${JSON.stringify(line)}\n`);
+    appendLog(path.join(logDir, 'probes.log'), JSON.stringify(line));
   }
 })();

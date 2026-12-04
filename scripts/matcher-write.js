@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { openDb, migrate } = require('../src/db');
 const { applyMatcherOutput } = require('../src/matcher/write');
+const { appendLog } = require('../src/logfile');
 
 function parseInput(text) {
   let data = JSON.parse(text);
@@ -18,7 +19,7 @@ function parseInput(text) {
 const logLine = (obj) => {
   const dir = path.join(__dirname, '..', 'logs');
   fs.mkdirSync(dir, { recursive: true });
-  fs.appendFileSync(path.join(dir, 'matcher.log'), `${JSON.stringify({ at: new Date().toISOString(), ...obj })}\n`);
+  appendLog(path.join(dir, 'matcher.log'), JSON.stringify({ at: new Date().toISOString(), ...obj }));
 };
 
 let input;
