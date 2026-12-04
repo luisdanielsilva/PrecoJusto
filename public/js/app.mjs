@@ -55,9 +55,26 @@ function lastKnownUser() {
   try { return JSON.parse(localStorage.getItem('pj_user')); } catch { return null; }
 }
 
+async function chooseAlias() {
+  const dlg = $('#choose-alias');
+  const form = dlg.querySelector('form');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const { alias } = await api('me/alias', { method: 'POST', body: { alias: form.alias.value } });
+      rememberUser({ ...state.user, name: alias, alias, needs_alias: false });
+      dlg.close();
+    } catch (err) {
+      form.querySelector('.alias-msg').textContent = err instanceof ApiError ? err.message : 'Sem rede: tenta de novo.';
+    }
+  };
+  dlg.showModal();
+}
+
 async function whoAmI() {
   try {
     rememberUser(await api('me'));
+    if (state.user.needs_alias) chooseAlias();
     return true;
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) { rememberUser(lastKnownUser()); return true; } // offline: keep going

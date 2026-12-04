@@ -53,7 +53,7 @@ function purchaseRoutes(db) {
   r.get('/recent', (req, res) => {
     const purchases = db.prepare(`
       SELECT p.id, p.ean, p.price_cents, p.day, p.created_at, p.store_id, p.user_id,
-             pr.name AS product_name, pr.quantity, s.name AS store_name, s.chain, s.address AS store_address, u.name AS user_name
+             pr.name AS product_name, pr.quantity, s.name AS store_name, s.chain, s.address AS store_address, COALESCE(u.alias, u.name) AS user_name
       FROM purchases p
       JOIN products pr ON pr.ean = p.ean
       JOIN stores s ON s.id = p.store_id

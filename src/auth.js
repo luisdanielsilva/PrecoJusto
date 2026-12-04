@@ -33,7 +33,8 @@ function userForEmail(db, email) {
   const e = email.trim().toLowerCase();
   const u = db.prepare('SELECT * FROM users WHERE email = ?').get(e);
   if (u) return u;
-  const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email) VALUES (?, ?)').run(e.split('@')[0].slice(0, 60), e);
+  // Never derive a visible name from the address: shared screens show the alias the person picks (#73).
+  const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email) VALUES (?, ?)').run('Novo membro', e);
   return db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid);
 }
 
