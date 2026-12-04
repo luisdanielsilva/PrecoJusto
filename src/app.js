@@ -9,6 +9,7 @@ const { purchaseRoutes } = require('./routes/purchases');
 const { basketRoutes } = require('./routes/basket');
 const { settingsRoutes, unsubscribeRoutes } = require('./routes/settings');
 const { authRoutes } = require('./auth');
+const { receiptRoutes } = require('./routes/receipts');
 const { buildServiceWorker } = require('./pwa');
 const { attachOff } = require('./off');
 const { attachChainLinks } = require('./chain-links');
@@ -71,6 +72,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(purchaseRoutes(db));
     api.use(basketRoutes(db));
     api.use(settingsRoutes(db));
+    api.use(receiptRoutes(db));
     app.use('/api', api);
   }
 
