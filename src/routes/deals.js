@@ -36,6 +36,11 @@ function dealRoutes(db) {
       WHERE d.hidden = 0 AND d.ends >= ? ORDER BY score DESC, d.created_at DESC LIMIT 100`).all(req.user.id, todayLisbon());
     res.json({ deals: rows });
   });
+  r.get('/missions', onlyContributors, (req, res) => {
+    const { openMissions, MISSION_POINTS } = require('../missions');
+    res.json({ points: MISSION_POINTS, missions: openMissions(db, { today: todayLisbon() }) });
+  });
+
   // Vote: {value: 1 | -1 | 0} (0 removes the vote). One vote per person; votes on expired or hidden deals are refused.
   r.post('/deals/:id/vote', onlyContributors, express.json(), (req, res) => {
     const d = db.prepare('SELECT * FROM deals WHERE id = ? AND hidden = 0 AND ends >= ?').get(Number(req.params.id), todayLisbon());

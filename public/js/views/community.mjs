@@ -7,6 +7,15 @@ import { parsePrice } from '../money.mjs';
 
 export async function communityView(el) {
   el.innerHTML = '<section class="card deals-card"><h2>Promoções da comunidade</h2><p class="muted">A carregar…</p></section>';
+  api('missions').then(({ missions, points }) => {
+    if (!missions.length) return;
+    const m = document.createElement('section');
+    m.className = 'card missions';
+    m.innerHTML = `<h2>Missões <span class="muted small">+${points} pontos cada</span></h2><p class="muted small">Preços que ninguém confirma há mais de 30 dias.</p>
+      <ul class="rows">${missions.slice(0, 8).map((x) => `<li><a class="what" href="#/p/${encodeURIComponent(x.ean)}"><strong>${esc(x.name || x.ean)}</strong>${x.quantity ? ` <span class="muted">${esc(x.quantity)}</span>` : ''}<br>
+        <span class="muted small">${esc(x.store)} · último ${formatDay(x.last_checked)}</span></a></li>`).join('')}</ul>`;
+    el.insertBefore(m, el.querySelector('.forum'));
+  }).catch(() => {});
   forumCard(el);
   const card = el.querySelector('.deals-card');
   try {

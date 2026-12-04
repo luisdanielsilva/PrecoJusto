@@ -20,6 +20,8 @@ let pointsFor = (db, p) => {
   const earlier = db.prepare(`SELECT id, day FROM purchases WHERE ean = ? AND store_id = ? AND status = 'verified' AND deleted_at IS NULL AND id != ?
     AND verified_at <= ?`).all(p.ean, p.store_id, p.id, p.verified_at || '9999');
   if (!earlier.some((e) => isoWeek(e.day) === week)) out.push({ reason: 'first_of_week', points: FIRST_OF_WEEK });
+  const { fulfilsMission, MISSION_POINTS } = require('./missions');
+  if (fulfilsMission(db, p)) out.push({ reason: 'mission', points: MISSION_POINTS });
   return out.filter((e) => e.points > 0);
 };
 function setPointsRule(fn) { pointsFor = fn; }
