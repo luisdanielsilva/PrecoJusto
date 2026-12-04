@@ -3,7 +3,7 @@ const express = require('express');
 const { normalise } = require('../barcode');
 const { needsLookup } = require('../off');
 
-function productRoutes(db, events, { matcherEnabled = false } = {}) {
+function productRoutes(db, events, { matcherEnabled = false, publicMode = false } = {}) {
   const r = express.Router();
   const insert = db.prepare('INSERT OR IGNORE INTO products (ean) VALUES (?)');
   const byEan = db.prepare('SELECT * FROM products WHERE ean = ?');
@@ -67,6 +67,12 @@ function productRoutes(db, events, { matcherEnabled = false } = {}) {
     // Online price history (last 400 days) for the trend and the graph.
     const online = db.prepare(`SELECT chain, day, price_cents, promo FROM online_prices
       WHERE ean = ? AND day >= date('now', '-400 days') ORDER BY day`).all(product.ean);
+    // #67: until the owner decides otherwise, the chains' online prices are not shown to logged-in strangers in
+    // public mode (database right). The Part 1 household keeps them. ONLINE_PRICES_PUBLIC=1 lifts this.
+    const hideOnline = publicMode && req.user.via === 'session' && process.env.ONLINE_PRICES_PUBLIC !== '1';
+    if (hideOnline) {
+      return res.json({ product, purchases, links: links.map(({ latest, ...l }) => ({ ...l, latest: null, url: null })), online: [], matcher_enabled: matcherEnabled, online_hidden: true });
+    }
     res.json({ product, purchases, links, online, matcher_enabled: matcherEnabled });
   });
 
