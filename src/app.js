@@ -68,6 +68,10 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     app.use('/api/internal', internalRoutes(db, internalToken));
     app.use(unsubscribeRoutes(db, cookieSecret));
     // The basket index is public (#106–#107): aggregated community prices only, no person, no online prices.
+    app.get('/api/boost', (req, res) => {
+      const { boostStatus } = require('./boost');
+      res.set('Cache-Control', 'public, max-age=300').json(boostStatus(db, new Date().toISOString().slice(0, 10)));
+    });
     app.get('/api/deals/headlines', (req, res) => {
       const { dealHeadlines } = require('./routes/deals');
       res.set('Cache-Control', 'public, max-age=300').json({ deals: dealHeadlines(db) });
