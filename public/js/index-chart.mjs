@@ -19,7 +19,7 @@ export function renderIndexChart(el, idx) {
   const x = (v) => m.l + ((v - lo) / Math.max(1, hi - lo)) * (W - m.l - m.r);
   el.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Custo do cabaz em cada cadeia">
-      ${ticks.map((v) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - m.b}"/><text class="tick" x="${x(v)}" y="${H - 8}" text-anchor="middle">${formatPrice(v).replace(',00', '')}</text>`).join('')}
+      ${ticks.map((v, ti) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - m.b}"/>${ticks.length <= 4 || ti % 2 === 0 ? `<text class="tick" x="${x(v)}" y="${H - 8}" text-anchor="middle">${formatPrice(v).replace(',00', '')}</text>` : ''}`).join('')}
       ${idx.chains.map((c, i) => {
         const cy = m.t + rowH * i + rowH / 2;
         return `<g class="row" data-i="${i}" tabindex="0" role="button" aria-label="${esc(c.chain)}: ${formatPrice(c.cost_cents)}">

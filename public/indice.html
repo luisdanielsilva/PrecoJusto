@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Índice do cabaz · Braga · Preços</title>
+<meta name="description" content="Quanto custa o mesmo cabaz em cada supermercado de Braga, com preços verificados por quem compra.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="app.css">
+<style>
+  body { display: block; } main { max-width: 760px; margin: 0 auto; padding: 16px 16px 40px; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 14px; }
+  .top a { color: var(--brand); text-decoration: none; font-weight: 600; } .top .logo { color: var(--fg); display: flex; gap: 8px; align-items: center; font-weight: 700; }
+  .top .logo img { width: 30px; height: 30px; border-radius: 8px; }
+  .cta { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .cta a.btn { text-decoration: none; }
+  footer { padding: 16px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a class="logo" href="inicio.html"><img src="icons/icon-180.png" alt="">Preços</a><a href="inicio.html#entrar">Entrar</a></div>
+  <section class="card">
+    <h2>Quanto custa o mesmo cabaz em Braga</h2>
+    <p class="muted index-meta">A carregar…</p>
+    <div class="index-chart"></div>
+  </section>
+  <section class="card deals" hidden>
+    <h2>Promoções da comunidade</h2>
+    <ul class="rows deal-list"></ul>
+  </section>
+  <section class="card cta">
+    <div><strong>Quer ver o preço de cada produto em cada loja?</strong><br><span class="muted small">Guarda os preços que pagas: quem contribui vê tudo e recebe o email semanal do seu cabaz.</span></div>
+    <a class="btn" href="inicio.html#entrar">Contribuir</a>
+  </section>
+  <footer class="muted small"><a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos</a> · Preços verificados pela comunidade (prateleira e talões). Lojas: © contribuidores do OpenStreetMap</footer>
+</main>
+<script type="module">
+  import { renderIndexChart } from './js/index-chart.mjs';
+  import { formatPrice } from './js/format.mjs';
+  const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const idx = await fetch('api/index').then((r) => r.json()).catch(() => null);
+  const meta = document.querySelector('.index-meta');
+  if (idx && idx.basket) {
+    const [y, m] = idx.month.split('-').map(Number);
+    meta.textContent = `${idx.basket.name}: ${idx.basket.items} produtos de marca iguais em todas as lojas · ${MONTHS[m - 1]} de ${y} · mediana dos preços verificados.`;
+  } else meta.textContent = 'O índice aparece quando houver preços verificados suficientes em Braga.';
+  renderIndexChart(document.querySelector('.index-chart'), idx);
+  const deals = await fetch('api/deals/headlines').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (deals && deals.deals && deals.deals.length) {
+    document.querySelector('.deals').hidden = false;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    document.querySelector('.deal-list').innerHTML = deals.deals.map((d) => `<li><span>${esc(d.product)} <span class="muted small">· ${esc(d.chain)}</span></span><strong>${formatPrice(d.price_cents)}</strong></li>`).join('');
+  }
+</script>
+</body></html>
