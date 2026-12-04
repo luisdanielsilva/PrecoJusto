@@ -63,3 +63,14 @@ test('needs a known user', async (t) => {
   const { post } = await setup(t);
   assert.strictEqual((await post('/api/purchase', body())).status, 401);
 });
+
+test('server side of offline sync: re-sending after a lost answer still gives one row', async (t) => {
+  const { db, post } = await setup(t);
+  const b = body();
+  const first = await post('/api/purchase', b, A);
+  assert.strictEqual(first.status, 201);
+  // the phone never saw the answer (signal dropped) and sends again, twice
+  const again = await Promise.all([post('/api/purchase', b, A), post('/api/purchase', b, A)]);
+  assert.deepStrictEqual(again.map((r) => r.status), [200, 200]);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) FROM purchases').pluck().get(), 1);
+});

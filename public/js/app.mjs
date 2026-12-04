@@ -1,6 +1,7 @@
 // Preços app shell: hash routes, bottom bar, "who are you", online/offline state.
 import { api, ApiError } from './api.mjs';
 import * as queue from './queue.mjs';
+import { startAutoSync } from './sync.mjs';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const view = $('#view');
@@ -104,4 +105,9 @@ export async function start() {
   fetch('health').then((r) => r.json()).then((h) => { $('#version').textContent = `v${h.version}`; }).catch(() => setOnline(false));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (await whoAmI()) render();
+  // Send what was saved without signal: now, when the phone is back online, and every minute while anything waits.
+  startAutoSync({
+    onDone: (r) => { if (!r.stopped) setOnline(true); if (r.sent) toast(`${r.sent} preço(s) enviado(s).`); },
+    onTick: () => { if (navigator.onLine !== state.online) setOnline(navigator.onLine); },
+  });
 }
