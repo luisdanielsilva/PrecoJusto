@@ -1,0 +1,3 @@
+# One product page per chain, probed once a day by precojusto-probe.timer (steps 024–026).
+# Continente is not probed: it answers automated requests with a Cloudflare challenge, even for robots.txt (#24).
+https://www.pingodoce.pt/home/produtos/aguas-sumos-e-refrigerantes/sumos-e-refrigerantes/refrigerantes-com-gas/gasosa-zero-pingo-doce-1008369.html
