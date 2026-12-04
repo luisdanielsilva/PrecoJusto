@@ -74,3 +74,23 @@ test('the public teaser page only calls public endpoints (index, deal headlines)
   assert.deepStrictEqual(calls, ['api/boost', 'api/deals/headlines', 'api/index']);
   assert.doesNotMatch(html, /community|basket\/cost|\/product\//);
 });
+
+test('the service worker serves the cached app only for the app page: never for the landing page or the sign-in link', async (t) => {
+  const vm = require('node:vm');
+  const { get } = await startApp(t);
+  const src = await (await get('/sw.js')).text();
+  const handlers = {};
+  const scope = 'https://example.org/precojusto/';
+  const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, location: { origin: 'https://example.org' }, registration: { scope } };
+  vm.runInNewContext(src, { self, caches: { match: async () => 'shell' }, fetch: async () => 'network', URL, Promise, JSON, console });
+  const navigate = (p) => {
+    let responded = null;
+    handlers.fetch({ request: { method: 'GET', mode: 'navigate', url: scope + p }, respondWith: (r) => { responded = r; } });
+    return responded;
+  };
+  assert.strictEqual(await navigate(''), 'shell', 'the app opens from the cache (offline)');
+  assert.strictEqual(await navigate('index.html'), 'shell');
+  for (const p of ['inicio.html', 'entrar?t=abc', 'indice.html', 'privacidade.html', 'termos.html']) {
+    assert.strictEqual(navigate(p), null, `${p} goes to the network`);
+  }
+});
