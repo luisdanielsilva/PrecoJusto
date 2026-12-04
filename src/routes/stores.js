@@ -8,7 +8,7 @@ function storeRoutes(db) {
   // The phone works out the nearest store itself (#49): no position is ever sent here.
   r.get('/stores', (req, res) => {
     const stores = db.prepare(`
-      SELECT id, chain, name, city, lat, lon, address FROM stores
+      SELECT id, chain, name, city, lat, lon, address FROM stores WHERE closed = 0
       ORDER BY chain = 'other', chain, name`).all();
     const recent = db.prepare(`
       SELECT store_id FROM purchases WHERE user_id = ? AND deleted_at IS NULL

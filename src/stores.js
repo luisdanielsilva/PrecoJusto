@@ -67,6 +67,25 @@ function parseOverpass(json) {
   return rows;
 }
 
+// After a full refresh: stores in the answer are open again; the others count one more miss, and close at 3.
+function markMissing(db, seenIds, { closeAfter = 3 } = {}) {
+  const seen = new Set(seenIds);
+  let closed = 0;
+  db.transaction(() => {
+    for (const { id, missing_count: n, closed: wasClosed } of db.prepare('SELECT id, missing_count, closed FROM stores').all()) {
+      if (seen.has(id)) {
+        if (n || wasClosed) db.prepare('UPDATE stores SET missing_count = 0, closed = 0 WHERE id = ?').run(id);
+        continue;
+      }
+      const missing = n + 1;
+      const close = missing >= closeAfter ? 1 : 0;
+      if (close && !wasClosed) closed += 1;
+      db.prepare('UPDATE stores SET missing_count = ?, closed = ? WHERE id = ?').run(missing, close, id);
+    }
+  })();
+  return { closed };
+}
+
 // Inserts new stores and updates known ones. Stores missing from this answer are kept.
 function upsertStores(db, rows) {
   const stmt = db.prepare(`
@@ -100,4 +119,4 @@ async function fetchOverpass({ query = overpassQuery(), servers = OVERPASS_SERVE
   throw new Error(`all Overpass servers failed:\n  ${errors.join('\n  ')}`);
 }
 
-module.exports = { chainFor, parseOverpass, upsertStores, fetchOverpass, overpassQuery, BRAGA_BBOX, CHAINS };
+module.exports = { chainFor, parseOverpass, upsertStores, markMissing, fetchOverpass, overpassQuery, BRAGA_BBOX, CHAINS };

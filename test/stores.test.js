@@ -84,3 +84,20 @@ test('default store: the last store this user saved at within 3 hours, never the
   db.prepare("UPDATE purchases SET created_at = ? WHERE client_id = 'c-2'").run(ago(200));
   assert.strictEqual((await (await get('/api/stores', A)).json()).default_store_id, null, 'older than 3 hours: no default');
 });
+
+test('closed rule: missing from 3 refreshes in a row → closed and hidden; back again → open', async (t) => {
+  const { markMissing } = require('../src/stores');
+  const { db, get } = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
+  const rows = parseOverpass(sample);
+  upsertStores(db, rows);
+  const gone = rows[0].id;
+  const others = rows.slice(1).map((r) => r.id);
+  markMissing(db, others);
+  markMissing(db, others);
+  const listed = async () => (await (await get('/api/stores', { headers: { 'Tailscale-User-Login': 'a@x' } })).json()).stores.map((s) => s.id);
+  assert.ok((await listed()).includes(gone), 'still listed after 2 misses');
+  assert.strictEqual(markMissing(db, others).closed, 1);
+  assert.ok(!(await listed()).includes(gone), 'hidden after 3');
+  markMissing(db, rows.map((r) => r.id));
+  assert.ok((await listed()).includes(gone), 'open again when it comes back');
+});

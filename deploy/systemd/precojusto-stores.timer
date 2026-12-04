@@ -1,0 +1,10 @@
+[Unit]
+Description=Preços: store refresh every Monday at 04:00 (+ up to 1 h)
+
+[Timer]
+OnCalendar=Mon *-*-* 04:00:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
