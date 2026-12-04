@@ -66,3 +66,11 @@ test('the landing page is served (pt-PT, sign-up form, credits); health says whe
   const pub = await startApp(t, { publicMode: true });
   assert.strictEqual((await (await pub.get('/health')).json()).public, true);
 });
+
+test('the public teaser page only calls public endpoints (index, deal headlines) — no contributor data', async (t) => {
+  const { get } = await startApp(t);
+  const html = await (await get('/indice.html')).text();
+  const calls = [...html.matchAll(/fetch\('([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(calls, ['api/deals/headlines', 'api/index']);
+  assert.doesNotMatch(html, /community|basket\/cost|\/product\//);
+});
