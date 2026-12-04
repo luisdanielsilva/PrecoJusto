@@ -55,3 +55,14 @@ test('privacy and terms pages are served in pt-PT, linked from every screen foot
   assert.match(shell, /contribuidores do OpenStreetMap/);
   assert.match(await (await get('/privacidade.html')).text(), /Nunca sai do telemóvel/);
 });
+
+test('the landing page is served (pt-PT, sign-up form, credits); health says when the site is public', async (t) => {
+  const { get } = await startApp(t);
+  const html = await (await get('/inicio.html')).text();
+  assert.match(html, /<html lang="pt-PT">/);
+  assert.match(html, /api\/auth\/request/);
+  assert.match(html, /contribuidores do OpenStreetMap/);
+  assert.strictEqual((await (await get('/health')).json()).public, false);
+  const pub = await startApp(t, { publicMode: true });
+  assert.strictEqual((await (await pub.get('/health')).json()).public, true);
+});
