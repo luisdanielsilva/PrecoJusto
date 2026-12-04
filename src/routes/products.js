@@ -20,6 +20,20 @@ function productRoutes(db, events) {
     res.status(created ? 201 : 200).json({ created, format: v.format, product });
   });
 
+  // Name a product Open Food Facts doesn't know (or correct a name). Either user can do it.
+  r.post('/product/:ean/name', express.json(), (req, res) => {
+    if (!byEan.get(req.params.ean)) return res.status(404).json({ error: 'not_found' });
+    const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, max) : null);
+    const name = text(req.body && req.body.name, 1000);
+    if (!name || name.length < 2 || name.length > 120) {
+      return res.status(400).json({ error: 'bad_name', message: 'O nome deve ter entre 2 e 120 caracteres.' });
+    }
+    db.prepare(`UPDATE products SET name = ?, name_source = 'user',
+      brand = COALESCE(?, brand), quantity = COALESCE(?, quantity) WHERE ean = ?`)
+      .run(name, text(req.body.brand, 60), text(req.body.quantity, 30), req.params.ean);
+    res.json({ product: byEan.get(req.params.ean) });
+  });
+
   // Only reads; never creates anything.
   r.get('/product/:ean', (req, res) => {
     const product = byEan.get(req.params.ean);
