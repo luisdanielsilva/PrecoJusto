@@ -3,23 +3,11 @@ import { go, toast } from '../app.mjs';
 import { parsePrice } from '../money.mjs';
 import { formatPrice, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
+import { storePicker } from '../store-picker.mjs';
 
 export function newClientId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-// Store choice: replaced by the smarter picker in step 018.
-export async function storeField(container) {
-  const { stores } = await api('stores');
-  const groups = new Map();
-  for (const s of stores) { if (!groups.has(s.chain)) groups.set(s.chain, []); groups.get(s.chain).push(s); }
-  container.innerHTML = `<label for="store">Loja</label>
-    <select id="store" required><option value="">Escolhe a loja…</option>
-    ${[...groups].map(([chain, list]) => `<optgroup label="${esc(chain === 'other' ? 'Outras' : chain)}">${list.map((s) =>
-      `<option value="${esc(s.id)}">${esc(s.name)}${s.address ? ` — ${esc(s.address)}` : ''}</option>`).join('')}</optgroup>`).join('')}
-    </select>`;
-  return { value: () => container.querySelector('select').value };
 }
 
 export async function priceView(el, ean) {
@@ -46,7 +34,9 @@ export async function priceView(el, ean) {
   }).catch(() => { form.querySelector('.product-name').textContent = 'Produto'; });
 
   let store = null;
-  storeField(form.querySelector('.store-slot')).then((s) => { store = s; })
+  const slot = form.querySelector('.store-slot');
+  slot.addEventListener('change', () => { msg.hidden = true; });
+  storePicker(slot).then((s) => { store = s; })
     .catch(() => { form.querySelector('.store-slot').innerHTML = '<p class="error">Não foi possível carregar as lojas.</p>'; });
 
   const priceInput = form.querySelector('#price');
