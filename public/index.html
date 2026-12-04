@@ -3,50 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b7a3e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Preços">
   <title>Preços</title>
-  <style>
-    :root { color-scheme: light dark; --bg: #ffffff; --fg: #1a1a1a; --muted: #666666; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #111111; --fg: #f2f2f2; --muted: #9a9a9a; } }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
-           font: 18px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: center; padding: 16px; }
-    h1 { font-size: 2.2rem; margin: 0 0 .3rem; }
-    p { margin: .2rem 0; color: var(--muted); }
-    #who { margin-top: 1.2rem; }
-    #who button { font: inherit; display: block; width: 100%; margin: .5rem 0; padding: 12px; border-radius: 10px; border: 0; background: #1f6feb; color: #fff; }
-  </style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <main>
-    <h1>Preços — olá 👋</h1>
-    <p id="status">a ligar ao servidor…</p>
-    <p id="hello"></p>
-    <div id="who" hidden>
-      <p>Quem és tu?</p>
-      <div id="names"></div>
-    </div>
-  </main>
-  <script>
-    fetch('health').then((r) => r.json()).then((h) => {
-      const t = new Date(h.time).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'medium' });
-      document.getElementById('status').textContent = `Servidor ligado · versão ${h.version} · ${t}`;
-    }).catch(() => { document.getElementById('status').textContent = 'Sem ligação ao servidor'; });
-
-    const hello = (u) => { document.getElementById('hello').textContent = `Olá, ${u.name}!`; document.getElementById('who').hidden = true; };
-    fetch('api/me').then(async (r) => {
-      if (r.ok) return hello(await r.json());
-      const users = await (await fetch('api/users')).json();
-      const names = document.getElementById('names');
-      for (const u of users) {
-        const b = document.createElement('button');
-        b.textContent = u.name;
-        b.addEventListener('click', async () => {
-          const res = await fetch('api/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user_id: u.id }) });
-          if (res.ok) hello(await res.json());
-        });
-        names.append(b);
-      }
-      document.getElementById('who').hidden = users.length === 0;
-    }).catch(() => {});
-  </script>
+  <header>
+    <h1>Preços</h1>
+    <span id="who"></span>
+  </header>
+  <p id="offline" hidden>Sem rede: o que guardares fica no telemóvel e é enviado depois.</p>
+  <main id="view"></main>
+  <footer><span id="version"></span></footer>
+  <nav>
+    <a href="#/digitalizar" data-route="digitalizar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+      Digitalizar
+    </a>
+    <a href="#/compras" data-route="compras">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16l-1.5 10.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z"/><path d="M9 9l3-5 3 5"/></svg>
+      Compras
+    </a>
+  </nav>
+  <dialog id="choose-user">
+    <h2 style="margin:0">Quem és tu?</h2>
+    <p class="muted" style="margin:.4rem 0 0">Só é preciso uma vez neste telemóvel.</p>
+    <div class="names"></div>
+  </dialog>
+  <script type="module" src="js/main.mjs"></script>
 </body>
 </html>

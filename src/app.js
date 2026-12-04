@@ -5,6 +5,7 @@ const { version } = require('../package.json');
 const { identify, requireUser, identityRoutes } = require('./identity');
 const { productRoutes } = require('./routes/products');
 const { storeRoutes } = require('./routes/stores');
+const { buildServiceWorker } = require('./pwa');
 
 function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false } = {}) {
   const app = express();
@@ -18,12 +19,25 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     res.json({ ok: true, version, time: new Date().toISOString() });
   });
 
-  app.use(express.static(path.join(__dirname, '..', 'public'), { index: 'index.html' }));
-
   // Browser builds of npm packages, served from node_modules (no CDN: the app must work offline).
   const vendor = {
     'zxing-browser.min.js': require.resolve('@zxing/browser/umd/zxing-browser.min.js'),
   };
+
+  const sw = buildServiceWorker(vendor);
+  app.locals.swVersion = sw.version;
+  app.get('/sw.js', (req, res) => {
+    res.set('Cache-Control', 'no-cache').type('application/javascript').send(sw.body);
+  });
+
+  app.use(express.static(path.join(__dirname, '..', 'public'), {
+    index: 'index.html',
+    setHeaders: (res, file) => {
+      if (file.endsWith('.webmanifest')) res.type('application/manifest+json');
+      // Shell files are versioned through the service worker; let the browser revalidate them.
+      res.set('Cache-Control', 'no-cache');
+    },
+  }));
   app.get('/vendor/:file', (req, res, next) => {
     const file = vendor[req.params.file];
     if (!file) return next();
