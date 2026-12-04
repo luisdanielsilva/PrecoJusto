@@ -16,7 +16,8 @@ const FIRST_OF_WEEK = 3;
 function isoWeek(day) { return require('./emails/send-weekly').isoWeek(day); }
 
 let pointsFor = (db, p) => {
-  const out = [{ reason: `verified_${p.proof}`, points: BASE[p.proof] ?? 1 }];
+  const proof = p.proof === 'label_photo' && p.photo_dupe_of ? 'typed' : p.proof; // a reused photo counts as typed (#122)
+  const out = [{ reason: `verified_${proof}`, points: BASE[proof] ?? 1 }];
   const week = isoWeek(p.day);
   const earlier = db.prepare(`SELECT id, day FROM purchases WHERE ean = ? AND store_id = ? AND status = 'verified' AND deleted_at IS NULL AND id != ?
     AND verified_at <= ?`).all(p.ean, p.store_id, p.id, p.verified_at || '9999');

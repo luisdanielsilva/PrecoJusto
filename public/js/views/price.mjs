@@ -146,7 +146,9 @@ export async function priceView(el, ean) {
     rememberStore(storeId);
     if (photo && r.status === 'sent') {
       const pos = await form.position.catch(() => null);
-      uploadPhoto(r.purchase.id, photo, pos && { ...pos, at: new Date().toISOString() }).catch(() => toast('A foto não foi enviada.'));
+      uploadPhoto(r.purchase.id, photo, pos && { ...pos, at: new Date().toISOString() })
+        .then((u) => { if (u && u.duplicate) toast('Esta foto já foi usada: conta como preço escrito.', 4000); })
+        .catch(() => toast('A foto não foi enviada.'));
     }
     if (photo && r.status !== 'sent') toast('Sem rede: a foto não foi guardada (só o preço).', 4000);
     toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 2500 : 4000);

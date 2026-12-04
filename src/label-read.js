@@ -24,7 +24,7 @@ const labelReadingOn = (env = process.env) => Boolean(env.ANTHROPIC_API_KEY) && 
 
 async function readLabel(db, id, { client, capUsd = capFromEnv(), dir = PHOTO_DIR, now = new Date() } = {}) {
   const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND deleted_at IS NULL').get(id);
-  if (!p || p.proof !== 'label_photo' || !p.photo_path || p.label_check) return { ok: false, reason: 'nothing to read' };
+  if (!p || p.proof !== 'label_photo' || !p.photo_path || p.label_check || p.photo_dupe_of) return { ok: false, reason: 'nothing to read' };
   const cap = capMicro(capUsd);
   if (!(cap > 0)) return { ok: false, reason: 'label reading is off' };
   if (spentThisMonth(db, now) >= cap) return { ok: false, reason: 'monthly cap reached' };
@@ -56,6 +56,7 @@ async function readLabel(db, id, { client, capUsd = capFromEnv(), dir = PHOTO_DI
 // The job: every label photo not read yet (oldest first), within the monthly cap.
 async function readPendingLabels(db, { client, limit = 50, ...opts } = {}) {
   const ids = db.prepare(`SELECT id FROM purchases WHERE proof = 'label_photo' AND photo_path IS NOT NULL AND label_check IS NULL
+    AND photo_dupe_of IS NULL
     AND deleted_at IS NULL AND status != 'flagged' ORDER BY id LIMIT ?`).pluck().all(limit);
   const counts = { read: 0, match: 0, mismatch: 0, unreadable: 0, skipped: 0 };
   for (const id of ids) {
