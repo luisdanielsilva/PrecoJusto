@@ -6,6 +6,7 @@ const { identify, requireUser, identityRoutes } = require('./identity');
 const { productRoutes } = require('./routes/products');
 const { storeRoutes } = require('./routes/stores');
 const { purchaseRoutes } = require('./routes/purchases');
+const { basketRoutes } = require('./routes/basket');
 const { buildServiceWorker } = require('./pwa');
 const { attachOff } = require('./off');
 const { attachChainLinks } = require('./chain-links');
@@ -62,6 +63,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(productRoutes(db, events, { matcherEnabled: matcher.enabled ?? Boolean(process.env.MATCHER_MCP) }));
     api.use(storeRoutes(db));
     api.use(purchaseRoutes(db));
+    api.use(basketRoutes(db));
     app.use('/api', api);
   }
 
