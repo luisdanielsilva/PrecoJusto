@@ -144,3 +144,4 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .card-inset p { margin: 0 0 10px; }
 .row-buttons { display: flex; gap: 8px; }
 .row-buttons button { flex: 1; }
+.prefill-note { margin: 0; font-size: .9rem; color: var(--warn-fg); background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; }

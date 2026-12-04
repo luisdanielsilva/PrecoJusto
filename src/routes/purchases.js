@@ -14,8 +14,8 @@ function validDay(day, today) {
 function purchaseRoutes(db) {
   const r = express.Router();
   const byClientId = db.prepare('SELECT * FROM purchases WHERE client_id = ?');
-  const insert = db.prepare(`INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day)
-    VALUES (@client_id, @user_id, @ean, @store_id, @price_cents, @day)`);
+  const insert = db.prepare(`INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, prefill_accepted)
+    VALUES (@client_id, @user_id, @ean, @store_id, @price_cents, @day, @prefill_accepted)`);
 
   r.post('/purchase', express.json(), (req, res) => {
     const b = req.body || {};
@@ -44,7 +44,8 @@ function purchaseRoutes(db) {
     if (!db.prepare('SELECT 1 FROM products WHERE ean = ?').get(b.ean)) return bad('unknown_product', 'Produto desconhecido: digitaliza-o primeiro.');
     if (!db.prepare('SELECT 1 FROM stores WHERE id = ?').get(b.store_id)) return bad('unknown_store', 'Escolhe a loja.');
 
-    const { lastInsertRowid } = insert.run({ client_id: b.client_id, user_id: req.user.id, ean: b.ean, store_id: b.store_id, price_cents: cents, day });
+    const prefill = b.prefill_accepted === true ? 1 : b.prefill_accepted === false ? 0 : null;
+    const { lastInsertRowid } = insert.run({ client_id: b.client_id, user_id: req.user.id, ean: b.ean, store_id: b.store_id, price_cents: cents, day, prefill_accepted: prefill });
     res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid) });
   });
 
