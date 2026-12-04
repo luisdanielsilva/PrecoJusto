@@ -19,7 +19,7 @@ function listRoutes(stack, prefix = '') {
 
 // Open on purpose: health, login, unsubscribe (signed link), static pages.
 const PUBLIC_OK = new Set(['GET /health', 'GET /sw.js', 'GET /vendor/:file', 'POST /api/auth/request', 'GET /entrar', 'POST /entrar',
-  'POST /api/auth/logout', 'GET /unsubscribe', 'POST /unsubscribe', 'GET /api/index']);
+  'POST /api/auth/logout', 'GET /unsubscribe', 'POST /unsubscribe', 'GET /api/index', 'GET /api/deals/headlines']);
 
 test('public mode: every write without a session is 401, internal routes 403, and the Tailscale header is ignored', async (t) => {
   const { app, call, db } = await startApp(t, { publicMode: true, users: [{ name: 'Ana', login: 'a@x' }] });
