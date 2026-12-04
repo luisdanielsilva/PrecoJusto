@@ -1,0 +1,10 @@
+[Unit]
+Description=Preços: daily price probe at a random time between 10:00 and 12:00
+
+[Timer]
+OnCalendar=*-*-* 10:00:00
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

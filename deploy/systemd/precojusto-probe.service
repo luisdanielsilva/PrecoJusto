@@ -1,0 +1,7 @@
+[Unit]
+Description=Preços: daily one-request price probe (steps 024-026)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/bin/sh -c 'grep -v "^#" deploy/probe-urls.txt | xargs -r /usr/bin/node scripts/probe-price.js'
