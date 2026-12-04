@@ -32,3 +32,49 @@ function approveBasket(db, id) {
 }
 
 module.exports = { proposeBasket, saveProposal, approveBasket, isOwnBrand };
+
+// ---- monthly index (#105) ----
+const { median } = require('../public/js/stats.mjs');
+
+// Cost of the approved basket per chain for one month ('YYYY-MM'): Σ qty × that month's median verified price.
+// A chain missing items that month is returned with `complete: false` and the missing items — never hidden or filled in.
+function monthIndex(db, basket, month) {
+  const items = JSON.parse(basket.items);
+  const rows = db.prepare(`
+    SELECT s.chain, p.ean, p.price_cents FROM purchases p JOIN stores s ON s.id = p.store_id
+    WHERE p.status = 'verified' AND p.deleted_at IS NULL AND substr(p.day, 1, 7) = ? AND COALESCE(s.city, ?) = ? AND s.chain != 'other'
+      AND p.ean IN (${items.map(() => '?').join(',') || "''"})`).all(month, DEFAULT_CITY, basket.city, ...items.map((i) => i.ean));
+  const chains = new Map();
+  for (const r of rows) {
+    if (!chains.has(r.chain)) chains.set(r.chain, new Map());
+    const m = chains.get(r.chain);
+    if (!m.has(r.ean)) m.set(r.ean, []);
+    m.get(r.ean).push(r.price_cents);
+  }
+  return [...chains].map(([chain, byEan]) => {
+    const missing = items.filter((i) => !byEan.has(i.ean)).map((i) => i.ean);
+    const cost = items.reduce((s, i) => s + (byEan.has(i.ean) ? median(byEan.get(i.ean)) * i.qty : 0), 0);
+    return { chain, month, cost_cents: cost, complete: missing.length === 0, missing, items: items.length };
+  }).sort((a, b) => (b.complete - a.complete) || a.cost_cents - b.cost_cents);
+}
+
+const prevMonth = (m) => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; };
+
+function basketIndex(db, { city = DEFAULT_CITY, month = new Date().toISOString().slice(0, 7) } = {}) {
+  const basket = db.prepare("SELECT * FROM baskets WHERE city = ? AND status = 'approved'").get(city);
+  if (!basket) return null;
+  const now = monthIndex(db, basket, month);
+  const before = new Map(monthIndex(db, basket, prevMonth(month)).map((c) => [c.chain, c]));
+  return {
+    city, month, basket: { id: basket.id, name: basket.name, items: JSON.parse(basket.items).length },
+    chains: now.map((c) => {
+      const b = before.get(c.chain);
+      const change = b && b.complete && c.complete ? Math.round(((c.cost_cents - b.cost_cents) / b.cost_cents) * 1000) / 10 : null;
+      return { ...c, change_pct: change };
+    }),
+  };
+}
+
+module.exports.monthIndex = monthIndex;
+module.exports.basketIndex = basketIndex;
+module.exports.prevMonth = prevMonth;
