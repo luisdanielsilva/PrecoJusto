@@ -1,6 +1,7 @@
 // Scanning and reading products.
 const express = require('express');
 const { normalise } = require('../barcode');
+const { needsLookup } = require('../off');
 
 function productRoutes(db, events) {
   const r = express.Router();
@@ -15,6 +16,7 @@ function productRoutes(db, events) {
     const created = insert.run(v.ean).changes === 1;
     const product = byEan.get(v.ean);
     if (created) events.emit('product:created', product);
+    if (needsLookup(product)) events.emit('product:lookup', v.ean);
     res.status(created ? 201 : 200).json({ created, format: v.format, product });
   });
 

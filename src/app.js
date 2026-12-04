@@ -6,14 +6,16 @@ const { identify, requireUser, identityRoutes } = require('./identity');
 const { productRoutes } = require('./routes/products');
 const { storeRoutes } = require('./routes/stores');
 const { buildServiceWorker } = require('./pwa');
+const { attachOff } = require('./off');
 
-function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false } = {}) {
+function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {} } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.locals.db = db;
   // Background work (Open Food Facts, matcher) listens here, so requests never wait for it.
   const events = new EventEmitter();
   app.locals.events = events;
+  if (db && off.enabled !== false) attachOff(events, db, off);
 
   app.get('/health', (req, res) => {
     res.json({ ok: true, version, time: new Date().toISOString() });
