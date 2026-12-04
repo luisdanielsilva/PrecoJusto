@@ -14,7 +14,9 @@ export async function settingsView(el) {
     <ul class="rows toggles">${s.channels.map((c) => `
       <li><label for="t-${esc(c.channel)}">${esc(c.label)}</label>
         <input type="checkbox" role="switch" id="t-${esc(c.channel)}" data-channel="${esc(c.channel)}" ${c.enabled ? 'checked' : ''}></li>`).join('')}</ul>
-    <p class="muted small">Cada email tem também um link para deixar de o receber.</p>`;
+    <p class="muted small">Cada email tem também um link para deixar de o receber.</p>
+    <h3 class="section">Sistema</h3>
+    <p><a href="#/estado">Estado: as tarefas correram?</a></p>`;
   card.addEventListener('change', async (e) => {
     const box = e.target.closest('input[data-channel]');
     if (!box) return;
