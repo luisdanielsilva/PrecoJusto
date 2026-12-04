@@ -71,6 +71,6 @@ test('the public teaser page only calls public endpoints (index, deal headlines)
   const { get } = await startApp(t);
   const html = await (await get('/indice.html')).text();
   const calls = [...html.matchAll(/fetch\('([^']+)'/g)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(calls, ['api/deals/headlines', 'api/index']);
+  assert.deepStrictEqual(calls, ['api/boost', 'api/deals/headlines', 'api/index']);
   assert.doesNotMatch(html, /community|basket\/cost|\/product\//);
 });

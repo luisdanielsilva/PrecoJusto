@@ -4,7 +4,8 @@ function awardFor(db, purchaseId) {
   if (!p || p.status !== 'verified' || p.user_id <= 0) return [];
   const entries = pointsFor(db, p);
   const ins = db.prepare('INSERT OR IGNORE INTO points (user_id, purchase_id, reason, points, cents) VALUES (?, ?, ?, ?, ?)');
-  return entries.filter((e) => ins.run(p.user_id, p.id, e.reason, e.points, e.cents || 0).changes === 1);
+  // One transaction: the budget check in boostEntry and the insert can't be split by another award.
+  return db.transaction(() => entries.filter((e) => ins.run(p.user_id, p.id, e.reason, e.points, e.cents || 0).changes === 1))();
 }
 
 // Quality weights (#115): a receipt or a label photo beats a typed price; the FIRST verified price for a product at a
@@ -22,7 +23,9 @@ let pointsFor = (db, p) => {
   if (!earlier.some((e) => isoWeek(e.day) === week)) out.push({ reason: 'first_of_week', points: FIRST_OF_WEEK });
   const { fulfilsMission, MISSION_POINTS } = require('./missions');
   if (fulfilsMission(db, p)) out.push({ reason: 'mission', points: MISSION_POINTS });
-  return out.filter((e) => e.points > 0);
+  const boost = require('./boost').boostEntry(db, p);
+  if (boost) out.push(boost);
+  return out.filter((e) => e.points > 0 || e.cents > 0);
 };
 function setPointsRule(fn) { pointsFor = fn; }
 

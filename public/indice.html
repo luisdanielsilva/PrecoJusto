@@ -27,6 +27,7 @@
     <h2>Promoções da comunidade</h2>
     <ul class="rows deal-list"></ul>
   </section>
+  <section class="card boost" hidden><h2>Bónus de lançamento em Braga</h2><p class="boost-text"></p></section>
   <section class="card cta">
     <div><strong>Quer ver o preço de cada produto em cada loja?</strong><br><span class="muted small">Guarda os preços que pagas: quem contribui vê tudo e recebe o email semanal do seu cabaz.</span></div>
     <a class="btn" href="inicio.html#entrar">Contribuir</a>
@@ -44,6 +45,12 @@
     meta.textContent = `${idx.basket.name}: ${idx.basket.items} produtos de marca iguais em todas as lojas · ${MONTHS[m - 1]} de ${y} · mediana dos preços verificados.`;
   } else meta.textContent = 'O índice aparece quando houver preços verificados suficientes em Braga.';
   renderIndexChart(document.querySelector('.index-chart'), idx);
+  const boost = await fetch('api/boost').then((r) => r.json()).catch(() => null);
+  if (boost && boost.active) {
+    document.querySelector('.boost').hidden = false;
+    const [y, m, d] = boost.ends.split('-');
+    document.querySelector('.boost-text').innerHTML = `<strong>${formatPrice(boost.gaps_left_cents)}</strong> ainda por ganhar: ${boost.per_price_cents} cêntimos por cada primeiro preço verificado de um produto numa loja, até ${d}/${m}/${y}.`;
+  }
   const deals = await fetch('api/deals/headlines').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (deals && deals.deals && deals.deals.length) {
     document.querySelector('.deals').hidden = false;
