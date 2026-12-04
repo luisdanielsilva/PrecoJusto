@@ -206,3 +206,11 @@ footer a { color: inherit; }
 .delete-account { display: grid; gap: 8px; } button.danger { background: var(--danger); color: #fff; }
 .card a:not(.what) { color: var(--brand); }
 .photo-slot { display: grid; gap: 8px; } .photo-slot:empty { display: none; }
+.read-receipt { display: block; text-align: center; text-decoration: none; margin: 0 0 12px; }
+a.btn.secondary { background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+.receipt-review { display: grid; gap: 6px; }
+.lines .pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; }
+.lines .search { flex: 1; min-height: 36px; padding: 6px 10px; }
+.lines li.ignored .link-top { opacity: .45; text-decoration: line-through; }
+.lines .results { width: 100%; }
+.receipt-review label { font-weight: 600; margin-top: 8px; }

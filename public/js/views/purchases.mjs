@@ -82,6 +82,11 @@ export async function purchasesView(el) {
   el.replaceChildren();
   const card = await outboxCard();
   if (card) el.append(card);
+  const read = document.createElement('a');
+  read.href = '#/ler-talao';
+  read.className = 'btn secondary read-receipt';
+  read.textContent = '🧾 Ler talão';
+  el.append(read);
   const list = document.createElement('section');
   list.className = 'card';
   list.innerHTML = '<h2>Compras</h2><p class="muted">A carregar…</p>';

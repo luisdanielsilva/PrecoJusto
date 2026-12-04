@@ -1,5 +1,7 @@
 const express = require('express');
 const { readReceipt } = require('../receipts');
+const { learnLine } = require('../line-map');
+const { checkOutlier, runVerification } = require('../pool');
 
 function receiptRoutes(db, { clientFactory = () => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic(); } } = {}) {
   const r = express.Router();
@@ -20,6 +22,48 @@ function receiptRoutes(db, { clientFactory = () => { const Anthropic = require('
     if (!rec) return res.status(404).json({ error: 'not_found' });
     res.json({ receipt: rec, lines: db.prepare('SELECT * FROM receipt_lines WHERE receipt_id = ? ORDER BY position').all(rec.id) });
   });
+  // Confirm a receipt: {store_id, day, lines: [{id, ean|null}]}. Confirmed lines become prices with proof "receipt"
+  // (verified by #81), and each confirmation teaches the line map (#86). Lines with ean null are ignored.
+  r.post('/receipt/:id/save', express.json(), (req, res) => {
+    const rec = db.prepare("SELECT * FROM receipts WHERE id = ? AND user_id = ? AND status = 'review'").get(Number(req.params.id), req.user.id);
+    if (!rec) return res.status(404).json({ error: 'not_found' });
+    const b = req.body || {};
+    if (!db.prepare('SELECT 1 FROM stores WHERE id = ?').get(b.store_id)) return res.status(400).json({ error: 'unknown_store', message: 'Escolhe a loja.' });
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(b.day || '') ? b.day : rec.day;
+    if (!day) return res.status(400).json({ error: 'bad_day', message: 'Falta a data do talão.' });
+    const chain = db.prepare('SELECT chain FROM stores WHERE id = ?').pluck().get(b.store_id);
+    const lines = new Map(db.prepare('SELECT * FROM receipt_lines WHERE receipt_id = ?').all(rec.id).map((l) => [l.id, l]));
+    const saved = [];
+    db.transaction(() => {
+      for (const c of Array.isArray(b.lines) ? b.lines : []) {
+        const l = lines.get(Number(c.id));
+        if (!l || !c.ean || l.price_cents <= 0) continue;
+        if (!db.prepare('SELECT 1 FROM products WHERE ean = ?').get(c.ean)) continue;
+        const each = l.quantity && l.quantity > 1 && Number.isInteger(l.quantity) ? Math.round(l.price_cents / l.quantity) : l.price_cents;
+        const { lastInsertRowid } = db.prepare(`INSERT OR IGNORE INTO purchases (client_id, user_id, ean, store_id, price_cents, day, proof)
+          VALUES (?, ?, ?, ?, ?, ?, 'receipt')`).run(`rcpt-${l.id}-line`, req.user.id, c.ean, b.store_id, each, day);
+        if (!lastInsertRowid) continue;
+        db.prepare('UPDATE receipt_lines SET ean = ?, purchase_id = ? WHERE id = ?').run(c.ean, lastInsertRowid, l.id);
+        learnLine(db, chain || rec.chain, l.text, c.ean, req.user.id);
+        saved.push(lastInsertRowid);
+      }
+      db.prepare("UPDATE receipts SET status = 'saved', store_id = ?, day = ?, chain = COALESCE(?, chain) WHERE id = ?").run(b.store_id, day, chain, rec.id);
+    })();
+    for (const id of saved) { checkOutlier(db, id); runVerification(db, id); }
+    res.json({ saved: saved.length });
+  });
+
+  // Products to pick from for a receipt line (by name or barcode).
+  r.get('/products/search', (req, res) => {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 2) return res.json({ products: [] });
+    const digits = q.replace(/\D/g, '');
+    const rows = digits.length >= 8
+      ? db.prepare('SELECT ean, name, brand, quantity FROM products WHERE ean = ?').all(digits)
+      : db.prepare("SELECT ean, name, brand, quantity FROM products WHERE name LIKE ? ESCAPE '\\' ORDER BY name LIMIT 10").all(`%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
+    res.json({ products: rows });
+  });
+
   return r;
 }
 
