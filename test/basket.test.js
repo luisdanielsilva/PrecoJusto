@@ -47,3 +47,18 @@ test('API: get, add, remove; bad action 400; unknown product 404', async (t) => 
   assert.strictEqual((await post('/api/basket/1000000000004', { action: 'x' }, A)).status, 400);
   assert.strictEqual((await post('/api/basket/9999999999999', { action: 'add' }, A)).status, 404);
 });
+
+test('recurring spend: each item\'s total, average and last price in 90 days; most bought first; pace per month', async (t) => {
+  const { basketSpend } = require('../src/basket');
+  const { db } = await setup(t);
+  let n = 0;
+  const buyAt = (ean, day, cents) => db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, 1, ?, 's', ?, ?)").run(`sp-${++n}-xxxxxxxx`, ean, cents, day);
+  buyAt('1000000000001', '2026-08-01', 500);                                                   // Leite: older than 90 days, not counted
+  buyAt('1000000000001', '2026-10-01', 95); buyAt('1000000000001', '2026-11-01', 99); buyAt('1000000000001', '2026-12-01', 105);
+  buyAt('1000000000003', '2026-11-10', 699); buyAt('1000000000003', '2026-12-02', 749);       // Azeite ×2
+  const items = usualBasket(db, 1, { today: TODAY });
+  assert.deepStrictEqual(items.map((i) => [i.name, i.times, i.spent_cents, i.avg_cents, i.last_cents]),
+    [['Leite', 3, 299, 100, 105], ['Azeite', 2, 1448, 724, 749]]);
+  assert.deepStrictEqual(basketSpend(items), { days: 90, spent_cents: 1747, per_month_cents: 582 });
+  assert.deepStrictEqual(basketSpend([]), { days: 90, spent_cents: 0, per_month_cents: 0 });
+});

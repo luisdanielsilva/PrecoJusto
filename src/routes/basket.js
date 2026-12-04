@@ -1,12 +1,14 @@
 const express = require('express');
-const { usualBasket, setBasketItem } = require('../basket');
+const { usualBasket, setBasketItem, basketSpend } = require('../basket');
+
+const basketJson = (items) => ({ items, spend: basketSpend(items) });
 const { basketCost } = require('../basket-cost');
 const { basketHere } = require('../basket-here');
 const { todayLisbon } = require('../../public/js/format.mjs');
 
 function basketRoutes(db) {
   const r = express.Router();
-  r.get('/basket', (req, res) => res.json({ items: usualBasket(db, req.user.id, { today: todayLisbon() }) }));
+  r.get('/basket', (req, res) => res.json(basketJson(usualBasket(db, req.user.id, { today: todayLisbon() }))));
   r.get('/basket/here', (req, res) => {
     const chain = String(req.query.chain || '').slice(0, 40);
     if (!chain) return res.status(400).json({ error: 'chain required' });
@@ -24,7 +26,7 @@ function basketRoutes(db) {
     if (!['add', 'remove'].includes(action)) return res.status(400).json({ error: 'bad_action' });
     if (!db.prepare('SELECT 1 FROM products WHERE ean = ?').get(req.params.ean)) return res.status(404).json({ error: 'not_found' });
     setBasketItem(db, req.user.id, req.params.ean, action);
-    res.json({ items: usualBasket(db, req.user.id, { today: todayLisbon() }) });
+    res.json(basketJson(usualBasket(db, req.user.id, { today: todayLisbon() })));
   });
   return r;
 }

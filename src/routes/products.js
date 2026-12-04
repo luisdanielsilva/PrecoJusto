@@ -53,11 +53,14 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
   r.get('/product/:ean', (req, res) => {
     const product = byEan.get(req.params.ean);
     if (!product) return res.status(404).json({ error: 'not_found' });
+    // On the public site you see only your own purchases: other people's (who, where, when) are never sent.
+    // Their prices reach you only as the community's weekly medians. The Part 1 household shares its purchases.
+    const onlyMine = publicMode && req.user.via === 'session';
     const purchases = db.prepare(`
-      SELECT p.id, p.price_cents, p.day, p.user_id, COALESCE(u.alias, u.name) AS user_name, p.store_id, s.name AS store_name, s.chain
+      SELECT p.id, p.price_cents, p.day, p.user_id, COALESCE(u.alias, u.name) AS user_name, p.store_id, s.name AS store_name, s.chain, s.city
       FROM purchases p JOIN users u ON u.id = p.user_id JOIN stores s ON s.id = p.store_id
-      WHERE p.ean = ? AND p.deleted_at IS NULL
-      ORDER BY p.day DESC, p.created_at DESC, p.id DESC`).all(product.ean);
+      WHERE p.ean = ? AND p.deleted_at IS NULL AND (? = 0 OR p.user_id = ?)
+      ORDER BY p.day DESC, p.created_at DESC, p.id DESC`).all(product.ean, onlyMine ? 1 : 0, req.user.id);
     const links = db.prepare(`
       SELECT l.chain, l.status, l.pid, l.url, l.name, l.size, l.note,
              (SELECT json_object('day', o.day, 'price_cents', o.price_cents, 'old_price_cents', o.old_price_cents, 'promo', o.promo)

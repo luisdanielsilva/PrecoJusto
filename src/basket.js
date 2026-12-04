@@ -9,7 +9,19 @@ function usualBasket(db, userId, { today, minTimes = 2, days = 90 } = {}) {
   for (const b of bought) if (overrides.get(b.ean) !== 'remove') items.set(b.ean, { ean: b.ean, times: b.times, last_day: b.last_day, source: 'auto' });
   for (const [ean, action] of overrides) if (action === 'add' && !items.has(ean)) items.set(ean, { ean, times: 0, last_day: null, source: 'manual' });
   const product = db.prepare('SELECT name, brand, quantity, image_url FROM products WHERE ean = ?');
-  return [...items.values()].map((i) => ({ ...i, ...product.get(i.ean) })).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt'));
+  // What each item cost you in the same window: total, average and the last price paid.
+  const spend = db.prepare(`SELECT COALESCE(SUM(price_cents), 0) AS spent_cents, CAST(ROUND(AVG(price_cents)) AS INTEGER) AS avg_cents,
+      (SELECT price_cents FROM purchases WHERE user_id = ? AND ean = ? AND deleted_at IS NULL ORDER BY day DESC, id DESC LIMIT 1) AS last_cents
+    FROM purchases WHERE user_id = ? AND ean = ? AND deleted_at IS NULL AND day > ?`);
+  // Most bought first, then what costs you most.
+  return [...items.values()].map((i) => ({ ...i, ...product.get(i.ean), ...spend.get(userId, i.ean, userId, i.ean, since) }))
+    .sort((a, b) => b.times - a.times || b.spent_cents - a.spent_cents || (a.name || '').localeCompare(b.name || '', 'pt'));
+}
+
+// The recurring spend: what the basket's items cost you in the window, and that pace per month (30 days).
+function basketSpend(items, { days = 90 } = {}) {
+  const spent = items.reduce((s, i) => s + (i.spent_cents || 0), 0);
+  return { days, spent_cents: spent, per_month_cents: Math.round((spent * 30) / days) };
 }
 
 function setBasketItem(db, userId, ean, action) {
@@ -17,4 +29,4 @@ function setBasketItem(db, userId, ean, action) {
     ON CONFLICT (user_id, ean) DO UPDATE SET action = excluded.action, changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`).run(userId, ean, action);
 }
 
-module.exports = { usualBasket, setBasketItem };
+module.exports = { usualBasket, setBasketItem, basketSpend };

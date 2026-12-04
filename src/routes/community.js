@@ -18,8 +18,15 @@ function communityRoutes(db) {
     }
     const { countViews, ownersOf } = require('../impact');
     if (weeks.length) countViews(db, ownersOf(db, req.params.ean), req.user.id);
+    // For the graph: one line per chain and city (every city, so a different city's price shows apart).
+    const series = new Map();
+    for (const w of weeklyMedians(db, { ean: req.params.ean, since })) {
+      const key = `${w.chain}|${w.city}`;
+      if (!series.has(key)) series.set(key, { chain: w.chain, city: w.city, history: [] });
+      series.get(key).history.push({ week: w.week, median_cents: w.median_cents, n: w.n });
+    }
     res.json({ level, city: DEFAULT_CITY, chains: [...byChain].map(([chain, h]) => ({ chain, latest: h.at(-1), history: h }))
-      .sort((a, b) => a.latest.median_cents - b.latest.median_cents) });
+      .sort((a, b) => a.latest.median_cents - b.latest.median_cents), series: [...series.values()] });
   });
   return r;
 }

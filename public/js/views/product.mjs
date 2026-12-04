@@ -1,5 +1,5 @@
 import { api, ApiError } from '../api.mjs';
-import { go } from '../app.mjs';
+import { go, state } from '../app.mjs';
 import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
 import { paidStats, trend } from '../stats.mjs';
 import { chartModel, renderChart } from '../chart.mjs';
@@ -96,6 +96,8 @@ export async function productView(el, ean) {
     offline = true;
   }
 
+  const me = state.user && state.user.id;
+  const onlyMine = Boolean(me) && purchases.every((x) => x.user_id === me);
   const draw = () => {
     const p = product || {};
     const name = p.name ? esc(p.name) : 'Produto sem nome';
@@ -119,12 +121,21 @@ export async function productView(el, ean) {
       <div class="community"></div>
       ${statsBlock(purchases)}
       <div class="chart"></div>
-      ${purchases.length ? `<h3 class="section">O que pagámos</h3><ul class="rows history">${purchases.map((x) => `
-        <li><span>${formatDay(x.day)} · ${esc(x.store_name)} · ${esc(x.user_name)}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
+      ${purchases.length ? `<h3 class="section">${onlyMine ? 'Os meus preços' : 'O que pagámos'}</h3><ul class="rows history">${purchases.map((x) => `
+        <li><span>${formatDay(x.day)} · ${esc(x.store_name)}${onlyMine ? '' : ` · ${esc(x.user_name)}`}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
       ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
+    // The graph shows as soon as there is one price: yours first, then the community's lines when they arrive.
+    const chartEl = card.querySelector('.chart');
+    const drawChart = (community = [], homeCity) => {
+      const model = chartModel(online, purchases, { today: todayLisbon(), community, homeCity });
+      chartEl.hidden = !model;
+      if (model) renderChart(chartEl, model);
+    };
+    drawChart();
     api(`product/${encodeURIComponent(ean)}/community`).then((c) => {
       const box = card.querySelector('.community');
       if (!box) return;
+      if (c.series && c.series.length) drawChart(c.series, c.city);
       if (c.teaser) {
         box.innerHTML = c.teaser.prices ? `<h3 class="section">Preços da comunidade</h3><p class="muted small">${c.teaser.prices} preço(s) verificados em ${c.teaser.chains} cadeia(s). ${esc(c.message)}</p>` : '';
       } else if (c.chains && c.chains.length) {
@@ -133,10 +144,6 @@ export async function productView(el, ean) {
           <p class="muted small">Mediana dos preços verificados (prateleira e talões) desta semana ou da última com dados.</p>`;
       }
     }).catch(() => {});
-    const model = chartModel(online, purchases, { today: todayLisbon() });
-    const chartEl = card.querySelector('.chart');
-    if (model && (model.series.some((s) => s.points.length > 1) || model.dots.length > 1)) renderChart(chartEl, model);
-    else chartEl.remove();
     const img = card.querySelector('img.photo');
     if (img) img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'photo placeholder' })); });
     card.querySelector('.save-price').addEventListener('click', () => go(`#/preco/${encodeURIComponent(ean)}`));
