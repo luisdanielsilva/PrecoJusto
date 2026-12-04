@@ -1,0 +1,9 @@
+[Unit]
+Description=Preços: price-drop email at 09:00, after the tracker
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
