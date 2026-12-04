@@ -27,6 +27,9 @@ export async function priceView(el, ean) {
       <button type="submit">Guardar preço</button>
     </form>`;
   const form = el.querySelector('form');
+  // "Corrigir" from the outbox: the refused purchase comes back to this form.
+  const fix = (() => { try { return JSON.parse(sessionStorage.getItem('pj_fix')); } catch { return null; } })();
+  sessionStorage.removeItem('pj_fix');
   const msg = form.querySelector('.form-msg');
   const showError = (t) => { msg.hidden = false; msg.textContent = t; };
 
@@ -37,10 +40,14 @@ export async function priceView(el, ean) {
   let store = null;
   const slot = form.querySelector('.store-slot');
   slot.addEventListener('change', () => { msg.hidden = true; });
-  storePicker(slot).then((s) => { store = s; })
+  storePicker(slot, { preselect: fix && fix.ean === ean ? fix.store_id : undefined }).then((s) => { store = s; })
     .catch(() => { form.querySelector('.store-slot').innerHTML = '<p class="error">Não foi possível carregar as lojas.</p>'; });
 
   const priceInput = form.querySelector('#price');
+  if (fix && fix.ean === ean) {
+    priceInput.value = (fix.price_cents / 100).toFixed(2).replace('.', ',');
+    form.querySelector('#day').value = fix.day;
+  }
   const preview = form.querySelector('.preview');
   priceInput.addEventListener('input', () => {
     const p = parsePrice(priceInput.value);
