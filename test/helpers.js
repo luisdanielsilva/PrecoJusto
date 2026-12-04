@@ -5,14 +5,14 @@ const path = require('node:path');
 const { openDb, migrate } = require('../src/db');
 const { createApp } = require('../src/app');
 
-async function startApp(t, { users = [] } = {}) {
+async function startApp(t, { users = [], publicMode = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'precos-app-'));
   const db = openDb(path.join(dir, 'app.db'));
   migrate(db);
   const insert = db.prepare('INSERT INTO users (name, tailscale_login) VALUES (?, ?)');
   for (const u of users) insert.run(u.name, u.login || null);
   // Open Food Facts is never called from tests unless a test asks for it.
-  const app = createApp({ db, cookieSecret: 'test-secret', off: { enabled: false }, matcher: { enabled: false }, internalToken: 'test-internal-token' });
+  const app = createApp({ db, cookieSecret: 'test-secret', off: { enabled: false }, matcher: { enabled: false }, internalToken: 'test-internal-token', publicMode });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -22,7 +22,7 @@ async function startApp(t, { users = [] } = {}) {
     headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
-  return { db, base, events: app.locals.events, call, get: (u, o) => call('GET', u, o), post: (u, b, o = {}) => call('POST', u, { ...o, body: b }) };
+  return { db, base, app, events: app.locals.events, call, get: (u, o) => call('GET', u, o), post: (u, b, o = {}) => call('POST', u, { ...o, body: b }) };
 }
 
 module.exports = { startApp };

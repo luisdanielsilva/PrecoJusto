@@ -15,7 +15,7 @@ const { attachChainLinks } = require('./chain-links');
 const { internalRoutes } = require('./internal');
 const { attachMatcherTrigger } = require('./matcher/trigger');
 
-function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {}, auth = {} } = {}) {
+function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {}, auth = {}, publicMode = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Behind nginx (Part 2) the visitor's IP is in X-Forwarded-For; only the local proxy is trusted to set it.
@@ -63,8 +63,8 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     app.use(unsubscribeRoutes(db, cookieSecret));
     app.use(authRoutes(db, { secureCookies, ...auth }));
     const api = express.Router();
-    api.use(identify(db, cookieSecret));
-    api.use(identityRoutes(db, cookieSecret, { secureCookies }));
+    api.use(identify(db, cookieSecret, { publicMode }));
+    api.use(identityRoutes(db, cookieSecret, { secureCookies, publicMode }));
     api.use(requireUser); // every /api route below needs a known user
     api.use(productRoutes(db, events, { matcherEnabled: matcher.enabled ?? Boolean(process.env.MATCHER_MCP) }));
     api.use(storeRoutes(db));

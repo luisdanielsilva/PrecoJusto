@@ -14,7 +14,7 @@ try {
   process.exit(1);
 }
 
-const server = createApp({ db, cookieSecret: config.cookieSecret, secureCookies: config.secureCookies, internalToken: process.env.INTERNAL_TOKEN }).listen(config.port, config.host, () => {
+const server = createApp({ db, cookieSecret: config.cookieSecret, secureCookies: config.secureCookies, internalToken: process.env.INTERNAL_TOKEN, publicMode: process.env.PUBLIC_MODE === '1' }).listen(config.port, config.host, () => {
   console.log(`Preços listening on http://${config.host}:${config.port}`);
 });
 

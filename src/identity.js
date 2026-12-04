@@ -33,11 +33,12 @@ const { sessionUser, SESSION_COOKIE } = require('./auth');
 const { setAlias } = require('./alias');
 const { deleteAccount } = require('./delete-account');
 
-function identify(db, secret) {
+// publicMode (Part 2): only real login sessions count. The Tailscale header and the "who are you" cookie are ignored.
+function identify(db, secret, { publicMode = false } = {}) {
   const byLogin = db.prepare('SELECT id, name FROM users WHERE tailscale_login = ?');
   const byId = db.prepare('SELECT id, name FROM users WHERE id = ?');
   return (req, res, next) => {
-    const login = req.get('Tailscale-User-Login');
+    const login = publicMode ? null : req.get('Tailscale-User-Login');
     if (login) {
       const user = byLogin.get(login);
       req.user = user ? { ...user, via: 'tailscale' } : null;
@@ -47,7 +48,7 @@ function identify(db, secret) {
       const s = sessionUser(db, parseCookies(req.headers.cookie)[SESSION_COOKIE]);
       if (s) req.user = { ...s, via: 'session' };
     }
-    if (!req.user) {
+    if (!req.user && !publicMode) {
       const id = readCookieUserId(req, secret);
       const user = id && byId.get(id);
       if (user) req.user = { ...user, via: 'cookie' };
@@ -61,7 +62,7 @@ function requireUser(req, res, next) {
   res.status(401).json({ error: 'unknown_user', message: 'Quem és tu? Escolhe o teu nome primeiro.' });
 }
 
-function identityRoutes(db, secret, { secureCookies = false } = {}) {
+function identityRoutes(db, secret, { secureCookies = false, publicMode = false } = {}) {
   const r = express.Router();
   r.get('/me', (req, res) => {
     if (!req.user) return requireUser(req, res);
@@ -83,10 +84,12 @@ function identityRoutes(db, secret, { secureCookies = false } = {}) {
     res.clearCookie('pj_session', { path: '/' }).clearCookie(COOKIE, { path: '/' }).json(result);
   });
   // Names to choose from on the "Quem és tu?" screen. Part 1 only (private tailnet).
-  r.get('/users', (req, res) => {
+  r.get('/users', (req, res, next) => {
+    if (publicMode) return next(); // Part 2: no list of people, ever
     res.json(db.prepare('SELECT id, name FROM users WHERE email IS NULL OR tailscale_login IS NOT NULL ORDER BY name').all());
   });
-  r.post('/me', express.json(), (req, res) => {
+  r.post('/me', express.json(), (req, res, next) => {
+    if (publicMode) return next(); // Part 2: you are who your session says
     const id = Number(req.body && req.body.user_id);
     const user = Number.isInteger(id) && db.prepare('SELECT id, name FROM users WHERE id = ?').get(id);
     if (!user) return res.status(400).json({ error: 'bad_user' });
