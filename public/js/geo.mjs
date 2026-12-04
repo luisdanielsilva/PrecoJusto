@@ -31,6 +31,15 @@ export function locationRefused() { return get(REFUSED) === '1'; }
 export function locationExplained() { return get(ASKED) === '1'; }
 export function markExplained() { set(ASKED, '1'); }
 
+// Only when the person already said yes before: never shows the iPhone's question by itself.
+export async function positionIfAllowed() {
+  if (!('geolocation' in navigator) || locationRefused() || !locationExplained()) return null;
+  try {
+    if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return null;
+  } catch { /* Safari before 16: fall through, the person already allowed it once */ }
+  return readPosition({ timeoutMs: 8000 });
+}
+
 // → {lat, lon, accuracy} or null (refused, unavailable, or no answer within 10 s). Never throws.
 export function readPosition({ timeoutMs = 10000 } = {}) {
   if (!('geolocation' in navigator) || locationRefused()) return Promise.resolve(null);
