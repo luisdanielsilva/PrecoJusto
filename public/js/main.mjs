@@ -8,7 +8,7 @@ import { settingsView } from './views/settings.mjs';
 import { statusView } from './views/status.mjs';
 import { receiptNewView, receiptReviewView } from './views/receipt.mjs';
 import { renderIndexChart } from './index-chart.mjs';
-import { communityView, dealFormView, threadView } from './views/community.mjs';
+import { communityView, dealFormView, threadView, moderationView } from './views/community.mjs';
 
 route('digitalizar', scanView);
 route('p', productView);
@@ -24,6 +24,7 @@ route('talao', receiptReviewView);
 route('comunidade', communityView);
 route('promocao', dealFormView);
 route('forum', threadView);
+route('moderacao', moderationView);
 route('indice', async (el) => {
   el.innerHTML = '<section class="card"><h2>Índice do cabaz · Braga</h2><div class="index-chart"><p class="muted">A carregar…</p></div></section>';
   const idx = await fetch('api/index').then((r) => r.json()).catch(() => null);

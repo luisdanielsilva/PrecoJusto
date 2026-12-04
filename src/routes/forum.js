@@ -11,9 +11,10 @@ function addPost(db, threadId, userId, body, { isBot = false } = {}) {
   return lastInsertRowid;
 }
 
-function threadPosts(db, threadId) {
-  return db.prepare(`SELECT p.id, p.body, p.created_at, p.is_bot, CASE WHEN p.is_bot THEN ? ELSE COALESCE(u.alias, u.name) END AS by
-    FROM posts p LEFT JOIN users u ON u.id = p.user_id WHERE p.thread_id = ? AND p.hidden = 0 ORDER BY p.created_at, p.id`).all(BOT_NAME, threadId);
+// Hidden posts disappear for everyone except the admin, who sees them marked.
+function threadPosts(db, threadId, { admin = false } = {}) {
+  return db.prepare(`SELECT p.id, p.body, p.created_at, p.is_bot, p.hidden, CASE WHEN p.is_bot THEN ? ELSE COALESCE(u.alias, u.name) END AS by
+    FROM posts p LEFT JOIN users u ON u.id = p.user_id WHERE p.thread_id = ? AND (p.hidden = 0 OR ?) ORDER BY p.created_at, p.id`).all(BOT_NAME, threadId, admin ? 1 : 0);
 }
 
 function forumRoutes(db) {
@@ -23,7 +24,7 @@ function forumRoutes(db) {
   // ---- deal comments (#110) ----
   r.get('/deals/:id/comments', only, (req, res) => {
     const t = db.prepare("SELECT id FROM threads WHERE kind = 'deal' AND deal_id = ?").get(Number(req.params.id));
-    res.json({ comments: t ? threadPosts(db, t.id) : [] });
+    res.json({ comments: t ? threadPosts(db, t.id, { admin: require('./moderation').isAdmin(db, req.user) }) : [] });
   });
   r.post('/deals/:id/comments', only, express.json(), (req, res) => {
     const d = db.prepare('SELECT id FROM deals WHERE id = ? AND hidden = 0 AND ends >= ?').get(Number(req.params.id), todayLisbon());
@@ -56,7 +57,7 @@ function forumRoutes(db) {
     const t = db.prepare(`SELECT t.id, t.title, t.is_bot, CASE WHEN t.is_bot THEN ? ELSE COALESCE(u.alias, u.name) END AS by
       FROM threads t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ? AND t.kind = 'forum' AND t.hidden = 0`).get(BOT_NAME, Number(req.params.id));
     if (!t) return res.status(404).json({ error: 'not_found' });
-    res.json({ thread: t, posts: threadPosts(db, t.id) });
+    res.json({ thread: t, posts: threadPosts(db, t.id, { admin: require('./moderation').isAdmin(db, req.user) }) });
   });
   r.post('/forum/:id', only, express.json(), (req, res) => {
     const t = db.prepare("SELECT id FROM threads WHERE id = ? AND kind = 'forum' AND hidden = 0").get(Number(req.params.id));
