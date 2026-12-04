@@ -3,7 +3,8 @@ import { toast } from '../app.mjs';
 import { esc } from './product.mjs';
 import { formatPrice } from '../format.mjs';
 
-// "O meu cabaz": what you usually buy. Removing sticks; you can add from recent purchases.
+// "O meu cabaz": what you usually buy, most bought first, and what it costs you per month. Removing sticks; you can
+// add from recent purchases.
 function costCard(cost) {
   if (!cost || !cost.items) return '';
   const rows = cost.chains.map((c) => {
@@ -29,9 +30,10 @@ export async function basketView(el) {
   }).catch(() => {});
   const card = el.querySelector('.basket');
   let items;
+  let spend;
   let recent;
   try {
-    [{ items }, { purchases: recent }] = await Promise.all([api('basket'), api('recent')]);
+    [{ items, spend }, { purchases: recent }] = await Promise.all([api('basket'), api('recent')]);
   } catch {
     card.innerHTML = '<h2>O meu cabaz</h2><p class="muted">Sem rede: o cabaz aparece quando houver ligação.</p>';
     return;
@@ -41,10 +43,17 @@ export async function basketView(el) {
     const addable = [...new Map(recent.filter((p) => !inBasket.has(p.ean)).map((p) => [p.ean, p])).values()].slice(0, 10);
     card.innerHTML = `
       <h2>O meu cabaz</h2>
-      <p class="muted">O que compras com frequência (2 vezes ou mais nos últimos 90 dias), mais o que juntares aqui.</p>
+      <p class="muted">O que compras com frequência (2 vezes ou mais nos últimos ${spend.days} dias), mais o que juntares aqui.</p>
+      ${spend.spent_cents ? `<div class="spend"><span class="muted">Gasto recorrente</span>
+        <strong>${formatPrice(spend.per_month_cents)} <span class="muted small">por mês</span></strong>
+        <span class="muted small">${formatPrice(spend.spent_cents)} nestes produtos nos últimos ${spend.days} dias</span></div>` : ''}
       ${items.length ? `<ul class="rows basket-items">${items.map((i) => `
         <li><a class="what" href="#/p/${encodeURIComponent(i.ean)}"><strong>${esc(i.name || 'Produto sem nome')}</strong>${i.quantity ? ` <span class="muted">${esc(i.quantity)}</span>` : ''}<br>
-          <span class="muted">${i.source === 'manual' ? 'juntado por ti' : `comprado ${i.times} vezes`}</span></a>
+          <span class="muted">${[
+            i.source === 'manual' && !i.times ? 'juntado por ti' : `comprado ${i.times} ${i.times === 1 ? 'vez' : 'vezes'}`,
+            i.last_cents != null ? `último ${formatPrice(i.last_cents)}` : '',
+            i.spent_cents ? `total ${formatPrice(i.spent_cents)}` : '',
+          ].filter(Boolean).join(' · ')}</span></a>
           <button type="button" class="link remove" data-ean="${esc(i.ean)}">Tirar</button></li>`).join('')}</ul>`
         : '<p>Ainda vazio. Compra algo duas vezes, ou junta abaixo.</p>'}
       ${addable.length ? `<h3 class="section">Juntar das compras recentes</h3><ul class="rows addable">${addable.map((p) => `
@@ -56,7 +65,7 @@ export async function basketView(el) {
     if (!b) return;
     const action = b.classList.contains('remove') ? 'remove' : 'add';
     try {
-      ({ items } = await api(`basket/${encodeURIComponent(b.dataset.ean)}`, { method: 'POST', body: { action } }));
+      ({ items, spend } = await api(`basket/${encodeURIComponent(b.dataset.ean)}`, { method: 'POST', body: { action } }));
       toast(action === 'add' ? 'Juntado ao cabaz.' : 'Tirado do cabaz.');
       draw();
     } catch (err) {

@@ -165,11 +165,17 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; }
 .sw.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--card); }
+.sw.dot.mine { box-shadow: 0 0 0 1.5px var(--fg); }
+.sw.line { background: var(--muted); }
+.sw.line.away { background: repeating-linear-gradient(90deg, var(--muted) 0 2px, transparent 2px 4px); }
+.sw.line.online { background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 8px); }
 .chart .grid line { stroke: var(--line); stroke-width: 1; }
 .chart .grid text, .chart .axis text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
 .chart .promo-mark { fill: var(--card); stroke-width: 2; }
-.chart .paid { fill: var(--fg); stroke: var(--card); stroke-width: 2; }
+.chart .paid { fill: var(--fg); stroke: var(--fg); stroke-width: 1.5; }
+.chart .line.away { stroke-dasharray: 2 3; }
+.chart .line.online { stroke-dasharray: 6 3; opacity: .8; }
 .chart .end-label { fill: var(--fg); font-size: 11px; }
 .chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 /* readout under the chart (a floating tooltip would cover the lines on a phone) */
@@ -241,3 +247,7 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px s
 .comments { width: 100%; } .new-thread summary { cursor: pointer; color: var(--brand); font-weight: 600; margin-top: 8px; }
 .comments-toggle { margin-left: 8px; font-size: .85rem; }
 .hidden-post { opacity: .55; border: 1px dashed var(--danger); } .report { color: var(--muted) !important; margin-left: 6px; }
+
+/* basket: recurring spend */
+.basket .spend { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; margin: 10px 0 4px; border-radius: 12px; background: var(--bg); }
+.basket .spend strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }

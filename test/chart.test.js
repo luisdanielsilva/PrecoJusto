@@ -31,3 +31,26 @@ test('chart model: chains in fixed colour order, last 12 months only, paid dots 
   assert.strictEqual(chainColorVar('Coviran'), 'var(--series-other)');
   assert.strictEqual(chartModel([], [], { today: '2026-12-04' }), null);
 });
+
+test('weekDay: the Thursday of an ISO week', async () => {
+  const { weekDay } = await import('../public/js/chart.mjs');
+  assert.strictEqual(weekDay('2026-W49'), '2026-12-03');
+  assert.strictEqual(weekDay('2026-W01'), '2026-01-01');
+  assert.strictEqual(weekDay('2027-W01'), '2027-01-07');
+});
+
+test('my prices as dots in their chain\'s colour; community lines per chain and city; another city apart', async () => {
+  const { chartModel } = await import('../public/js/chart.mjs');
+  const paid = [{ day: '2026-12-02', price_cents: 105, store_name: 'Lidl Infias', chain: 'Lidl' }];
+  const community = [
+    { chain: 'Pingo Doce', city: 'Braga', history: [{ week: '2026-W47', median_cents: 119, n: 3 }, { week: '2026-W49', median_cents: 115, n: 2 }] },
+    { chain: 'Lidl', city: 'Guimarães', history: [{ week: '2026-W48', median_cents: 99, n: 1 }] },
+    { chain: 'Lidl', city: 'Braga', history: [{ week: '2026-W48', median_cents: 101, n: 4 }] },
+    { chain: 'Aldi', city: 'Braga', history: [{ week: '2024-W01', median_cents: 80, n: 1 }] }, // older than 12 months: dropped
+  ];
+  const m = chartModel([], paid, { today: '2026-12-04', community, homeCity: 'Braga' });
+  assert.deepStrictEqual(m.series.map((s) => [s.label, s.kind, Boolean(s.away), s.points.length]),
+    [['Pingo Doce', 'community', false, 2], ['Lidl', 'community', false, 1], ['Lidl · Guimarães', 'community', true, 1]]);
+  assert.deepStrictEqual(m.dots.map((d) => [d.v, d.chain, d.store]), [[105, 'Lidl', 'Lidl Infias']]);
+  assert.ok(chartModel([], paid, { today: '2026-12-04' }), 'one price of my own is enough for a graph');
+});
