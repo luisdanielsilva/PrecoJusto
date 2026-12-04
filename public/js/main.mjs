@@ -1,7 +1,12 @@
 import { route, start } from './app.mjs';
+import { scanView } from './views/scan.mjs';
+import { productView } from './views/product.mjs';
 
-route('digitalizar', (el) => {
-  el.innerHTML = '<section class="card"><h2>Digitalizar</h2><p class="muted">O leitor de códigos de barras chega no passo 014.</p></section>';
+route('digitalizar', scanView);
+route('p', productView);
+
+route('preco', (el) => {
+  el.innerHTML = '<section class="card"><h2>Guardar preço</h2><p class="muted">O formulário do preço chega no passo 017.</p></section>';
 });
 
 route('compras', (el) => {
