@@ -1,4 +1,6 @@
 // Test helpers: an app on a random port with a fresh temporary database.
+// Tests never see a real API key (label reading would switch on and hold back boost cents, #121).
+delete process.env.ANTHROPIC_API_KEY;
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
