@@ -134,3 +134,8 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .searching::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 6px; border-radius: 50%; border: 2px solid var(--muted); border-top-color: transparent; animation: spin 1s linear infinite; vertical-align: -1px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .searching::after { animation: none; } }
+.link-row { flex-direction: column; gap: 2px; }
+.link-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; width: 100%; }
+.matched { font-size: .85rem; }
+.matched a { color: inherit; }
+.matched .wrong { font-size: .85rem; color: var(--danger); }

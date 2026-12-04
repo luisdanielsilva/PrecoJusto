@@ -48,7 +48,11 @@ function linkRow(l, matcherEnabled, gaveUp) {
   else if (!matcherEnabled) state = '<span class="muted">procura automática ainda não ligada</span>';
   else if (gaveUp) state = '<span class="muted">ainda a procurar, volta mais tarde</span>';
   else state = '<span class="muted searching">a procurar…</span>';
-  return `<li data-chain="${esc(l.chain)}"><span>${esc(l.chain)}${l.status === 'matched' && l.latest ? ` <span class="muted">· ${formatDay(l.latest.day)}</span>` : ''}</span><span>${state}</span></li>`;
+  const matched = l.status === 'matched' ? `
+    <div class="matched muted">${esc(l.name || '')}${l.size ? ` · ${esc(l.size)}` : ''}
+      ${l.url ? ` · <a href="${esc(l.url)}" target="_blank" rel="noopener">ver na loja</a>` : ''}
+      · <button type="button" class="link wrong" data-chain="${esc(l.chain)}">Produto errado?</button></div>` : '';
+  return `<li data-chain="${esc(l.chain)}" class="link-row"><div class="link-top"><span>${esc(l.chain)}${l.status === 'matched' && l.latest ? ` <span class="muted">· ${formatDay(l.latest.day)}</span>` : ''}</span><span>${state}</span></div>${matched}</li>`;
 }
 
 export async function productView(el, ean) {
@@ -92,6 +96,19 @@ export async function productView(el, ean) {
     const img = card.querySelector('img.photo');
     if (img) img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'photo placeholder' })); });
     card.querySelector('.save-price').addEventListener('click', () => go(`#/preco/${encodeURIComponent(ean)}`));
+    for (const b of card.querySelectorAll('.wrong')) {
+      b.addEventListener('click', async () => {
+        const chain = b.dataset.chain;
+        if (!confirm(`O produto do ${chain} não é este? Vamos esquecê-lo e apagar os preços online dele.`)) return;
+        try {
+          await api(`product/${encodeURIComponent(ean)}/link/${encodeURIComponent(chain)}/reject`, { method: 'POST' });
+          ({ product, purchases = [], links = [] } = await api(`product/${encodeURIComponent(ean)}`));
+          draw();
+        } catch (err) {
+          alert(err instanceof ApiError ? err.message : 'Sem rede: tenta de novo.');
+        }
+      });
+    }
     const fix = card.querySelector('.fix-name');
     if (fix) fix.addEventListener('click', () => showForm());
   };

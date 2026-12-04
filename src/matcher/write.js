@@ -36,6 +36,11 @@ function applyMatcherOutput(db, out, { day = todayLisbon() } = {}) {
         applied.push({ chain: r.chain, status: 'not_found' });
         continue;
       }
+      // A product someone already marked as wrong for this barcode is never accepted again.
+      if (db.prepare('SELECT 1 FROM link_rejections WHERE ean = ? AND chain = ? AND pid = ?').get(out.ean, r.chain, String(r.pid))) {
+        reject(r, `pid ${r.pid} was rejected by a person before`);
+        continue;
+      }
       // Continente lists the EAN: only an exact EAN match is accepted.
       if (r.chain === 'Continente' && (!r.ean_listed || !sameEan(r.ean_listed, out.ean))) {
         reject(r, `Continente match rejected: listed EAN ${r.ean_listed || 'missing'} is not ${out.ean}`);
