@@ -104,3 +104,11 @@ select { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid va
 .rows .actions { display: flex; flex-direction: column; gap: 6px; }
 .rows .actions button { padding: 6px 12px; min-height: 36px; font-size: .9rem; }
 .outbox { border-color: var(--warn-fg); }
+
+/* purchases list */
+.purchases li { align-items: center; }
+.purchases .what { color: inherit; text-decoration: none; flex: 1; min-width: 0; }
+.purchases .what strong { overflow-wrap: anywhere; }
+.purchases .right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
+.purchases .price { font-variant-numeric: tabular-nums; }
+.purchases .del-purchase { font-size: .85rem; color: var(--danger); }

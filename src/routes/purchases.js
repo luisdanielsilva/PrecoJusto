@@ -48,6 +48,30 @@ function purchaseRoutes(db) {
     res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid) });
   });
 
+  // The last 50 purchases from everyone in the household, newest first.
+  r.get('/recent', (req, res) => {
+    const purchases = db.prepare(`
+      SELECT p.id, p.ean, p.price_cents, p.day, p.created_at, p.store_id, p.user_id,
+             pr.name AS product_name, pr.quantity, s.name AS store_name, s.chain, s.address AS store_address, u.name AS user_name
+      FROM purchases p
+      JOIN products pr ON pr.ean = p.ean
+      JOIN stores s ON s.id = p.store_id
+      JOIN users u ON u.id = p.user_id
+      WHERE p.deleted_at IS NULL
+      ORDER BY p.day DESC, p.created_at DESC, p.id DESC
+      LIMIT 50`).all();
+    res.json({ purchases, me: req.user.id });
+  });
+
+  // Delete your own purchase. Nothing is really removed: deleted_at is set, so a mistake can be undone in the database.
+  r.delete('/purchase/:id', (req, res) => {
+    const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND deleted_at IS NULL').get(Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'not_found' });
+    if (p.user_id !== req.user.id) return res.status(403).json({ error: 'not_yours', message: 'Só podes apagar as tuas compras.' });
+    db.prepare("UPDATE purchases SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?").run(p.id);
+    res.json({ deleted: p.id });
+  });
+
   return r;
 }
 

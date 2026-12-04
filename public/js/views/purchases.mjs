@@ -1,4 +1,5 @@
 import * as queue from '../queue.mjs';
+import { api, ApiError } from '../api.mjs';
 import { syncNow } from '../sync.mjs';
 import { go, toast } from '../app.mjs';
 import { formatPrice, formatDay } from '../format.mjs';
@@ -49,12 +50,53 @@ export async function outboxCard() {
   return card;
 }
 
+function purchaseRow(p, me) {
+  const li = document.createElement('li');
+  li.className = 'purchase';
+  li.innerHTML = `
+    <a class="what" href="#/p/${encodeURIComponent(p.ean)}">
+      <strong>${esc(p.product_name || 'Produto sem nome')}</strong>${p.quantity ? ` <span class="muted">${esc(p.quantity)}</span>` : ''}<br>
+      <span class="muted">${esc(p.store_name)} · ${formatDay(p.day)} · ${esc(p.user_name)}</span>
+    </a>
+    <div class="right">
+      <strong class="price">${formatPrice(p.price_cents)}</strong>
+      ${p.user_id === me ? '<button type="button" class="link del-purchase">Apagar</button>' : ''}
+    </div>`;
+  const del = li.querySelector('.del-purchase');
+  if (del) {
+    del.addEventListener('click', async () => {
+      if (!confirm(`Apagar ${formatPrice(p.price_cents)} — ${p.product_name || 'produto'}?`)) return;
+      try {
+        await api(`purchase/${p.id}`, { method: 'DELETE' });
+        li.remove();
+        toast('Apagado.');
+      } catch (err) {
+        toast(err instanceof ApiError ? err.message : 'Sem rede: tenta de novo.');
+      }
+    });
+  }
+  return li;
+}
+
 export async function purchasesView(el) {
   el.replaceChildren();
   const card = await outboxCard();
   if (card) el.append(card);
   const list = document.createElement('section');
   list.className = 'card';
-  list.innerHTML = '<h2>Compras</h2><p class="muted">As compras guardadas aparecem aqui (passo 021).</p>';
+  list.innerHTML = '<h2>Compras</h2><p class="muted">A carregar…</p>';
   el.append(list);
+  try {
+    const { purchases, me } = await api('recent');
+    if (!purchases.length) {
+      list.innerHTML = '<h2>Compras</h2><p class="muted">Ainda não há compras. Digitaliza um produto e guarda o preço.</p>';
+      return;
+    }
+    const ul = document.createElement('ul');
+    ul.className = 'rows purchases';
+    ul.append(...purchases.map((p) => purchaseRow(p, me)));
+    list.replaceChildren(Object.assign(document.createElement('h2'), { textContent: 'Compras' }), ul);
+  } catch {
+    list.innerHTML = '<h2>Compras</h2><p class="muted">Sem rede: a lista aparece quando houver ligação.</p>';
+  }
 }
