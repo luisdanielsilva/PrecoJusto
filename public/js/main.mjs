@@ -7,6 +7,7 @@ import { basketView } from './views/basket.mjs';
 import { settingsView } from './views/settings.mjs';
 import { statusView } from './views/status.mjs';
 import { receiptNewView, receiptReviewView } from './views/receipt.mjs';
+import { renderIndexChart } from './index-chart.mjs';
 
 route('digitalizar', scanView);
 route('p', productView);
@@ -19,5 +20,10 @@ route('definicoes', settingsView);
 route('estado', statusView);
 route('ler-talao', receiptNewView);
 route('talao', receiptReviewView);
+route('indice', async (el) => {
+  el.innerHTML = '<section class="card"><h2>Índice do cabaz · Braga</h2><div class="index-chart"><p class="muted">A carregar…</p></div></section>';
+  const idx = await fetch('api/index').then((r) => r.json()).catch(() => null);
+  renderIndexChart(el.querySelector('.index-chart'), idx);
+});
 
 start();

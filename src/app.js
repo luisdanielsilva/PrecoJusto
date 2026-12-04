@@ -64,6 +64,13 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     // Internal endpoints first: they don't go through the phone identity checks.
     app.use('/api/internal', internalRoutes(db, internalToken));
     app.use(unsubscribeRoutes(db, cookieSecret));
+    // The basket index is public (#106–#107): aggregated community prices only, no person, no online prices.
+    app.get('/api/index', (req, res) => {
+      const { publicIndex } = require('./basket-index');
+      const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : undefined;
+      const idx = publicIndex(db, { month });
+      res.set('Cache-Control', 'public, max-age=600').json(idx || { basket: null, chains: [] });
+    });
     app.use(authRoutes(db, { secureCookies, ...auth }));
     const api = express.Router();
     api.use(identify(db, cookieSecret, { publicMode }));

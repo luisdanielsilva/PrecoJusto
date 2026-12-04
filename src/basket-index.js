@@ -75,6 +75,23 @@ function basketIndex(db, { city = DEFAULT_CITY, month = new Date().toISOString()
   };
 }
 
+// Public view of the index: per chain, cost, change, and the contents with each item's median (community prices only).
+function publicIndex(db, opts = {}) {
+  const idx = basketIndex(db, opts);
+  if (!idx) return null;
+  const basket = db.prepare('SELECT * FROM baskets WHERE id = ?').get(idx.basket.id);
+  const items = JSON.parse(basket.items);
+  const names = new Map(db.prepare(`SELECT ean, name, quantity FROM products WHERE ean IN (${items.map(() => '?').join(',')})`).all(...items.map((i) => i.ean)).map((p) => [p.ean, p]));
+  const medians = db.prepare(`SELECT s.chain, p.ean, p.price_cents FROM purchases p JOIN stores s ON s.id = p.store_id
+    WHERE p.status = 'verified' AND p.deleted_at IS NULL AND substr(p.day, 1, 7) = ? AND COALESCE(s.city, ?) = ?`).all(idx.month, DEFAULT_CITY, idx.city);
+  const per = new Map();
+  for (const m of medians) { const k = `${m.chain}|${m.ean}`; if (!per.has(k)) per.set(k, []); per.get(k).push(m.price_cents); }
+  return { ...idx, chains: idx.chains.map((c) => ({ ...c, contents: items.map((i) => {
+    const v = per.get(`${c.chain}|${i.ean}`);
+    return { ean: i.ean, qty: i.qty, name: names.get(i.ean)?.name || i.ean, quantity: names.get(i.ean)?.quantity || null, median_cents: v ? median(v) : null };
+  }) })) };
+}
+module.exports.publicIndex = publicIndex;
 module.exports.monthIndex = monthIndex;
 module.exports.basketIndex = basketIndex;
 module.exports.prevMonth = prevMonth;
