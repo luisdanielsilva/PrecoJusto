@@ -32,7 +32,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
   if (db) attachMatcherTrigger(events, matcher);
 
   app.get('/health', (req, res) => {
-    res.json({ ok: true, version, time: new Date().toISOString() });
+    res.json({ ok: true, version, time: new Date().toISOString(), public: publicMode });
   });
 
   // Browser builds of npm packages, served from node_modules (no CDN: the app must work offline).

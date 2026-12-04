@@ -78,6 +78,9 @@ async function whoAmI() {
     return true;
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) { rememberUser(lastKnownUser()); return true; } // offline: keep going
+    // Public site (Part 2): a visitor who isn't logged in gets the landing page, not the household name picker.
+    const h = await fetch('health').then((r) => r.json()).catch(() => ({}));
+    if (h.public) { location.replace('inicio.html'); return false; }
     rememberUser(null);
     await chooseUser();
     return false;
