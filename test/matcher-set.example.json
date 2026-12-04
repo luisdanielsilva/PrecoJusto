@@ -1,0 +1,7 @@
+{
+  "_readme": "Copy to test/matcher-set.json and fill in 10 products from the kitchen, with the right answer per chain checked by hand (pid, or null for not_found). Include at least 2 products also sold as multipacks and 2 own-brand products.",
+  "products": [
+    { "ean": "5601234567892", "name": "Leite meio-gordo", "brand": "Mimosa", "quantity": "1 L",
+      "expect": { "Continente": "2210946", "Pingo Doce": null }, "multipack_trap": true, "own_brand": false }
+  ]
+}
