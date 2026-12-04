@@ -96,6 +96,7 @@ function purchaseRoutes(db) {
     if (!p) return res.status(404).json({ error: 'not_found' });
     if (p.user_id !== req.user.id) return res.status(403).json({ error: 'not_yours', message: 'Só podes apagar as tuas compras.' });
     db.prepare("UPDATE purchases SET deleted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?").run(p.id);
+    db.prepare('DELETE FROM points WHERE purchase_id = ?').run(p.id); // no point without a live, verified price
     res.json({ deleted: p.id });
   });
 
