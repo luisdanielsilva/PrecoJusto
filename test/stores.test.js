@@ -61,3 +61,26 @@ test('GET /api/stores lists stores by chain, "other" last, with attribution', as
   assert.strictEqual(chains.at(-1), 'other');
   assert.deepStrictEqual(chains.filter((c) => c !== 'other'), [...chains.filter((c) => c !== 'other')].sort());
 });
+
+test('default store: the last store this user saved at within 3 hours, never the other user\'s', async (t) => {
+  const { db, get } = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }, { name: 'Rui', login: 'b@x' }] });
+  upsertStores(db, parseOverpass(sample));
+  const [s1, s2, s3] = db.prepare('SELECT id FROM stores ORDER BY id LIMIT 3').pluck().all();
+  db.prepare("INSERT INTO products (ean) VALUES ('5000112637922')").run();
+  const add = db.prepare(`INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, created_at)
+    VALUES (?, ?, '5000112637922', ?, 100, '2026-12-04', ?)`);
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
+  add.run('c-1', 1, s1, ago(600));
+  add.run('c-2', 1, s2, ago(60));
+  add.run('c-3', 2, s3, ago(5));
+  const A = { headers: { 'Tailscale-User-Login': 'a@x' } };
+  const B = { headers: { 'Tailscale-User-Login': 'b@x' } };
+  const a = await (await get('/api/stores', A)).json();
+  assert.strictEqual(a.default_store_id, s2);
+  assert.deepStrictEqual(a.recent, [s2, s1]);
+  const bb = await (await get('/api/stores', B)).json();
+  assert.strictEqual(bb.default_store_id, s3);
+  assert.deepStrictEqual(bb.recent, [s3]);
+  db.prepare("UPDATE purchases SET created_at = ? WHERE client_id = 'c-2'").run(ago(200));
+  assert.strictEqual((await (await get('/api/stores', A)).json()).default_store_id, null, 'older than 3 hours: no default');
+});
