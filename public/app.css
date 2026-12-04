@@ -3,11 +3,15 @@
   --bg: #f6f7f6; --card: #ffffff; --fg: #1a1a1a; --muted: #5f6661; --line: #e2e5e3;
   --brand: #0b7a3e; --brand-fg: #ffffff; --danger: #b3261e; --warn-bg: #fff4d6; --warn-fg: #6b4e00;
   --nav-h: 60px;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; --series-other: #8a8f8c;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0f1110; --card: #1a1d1b; --fg: #eef1ef; --muted: #9aa39d; --line: #2b302d;
     --brand: #39b36d; --brand-fg: #06140c; --danger: #ff8a80; --warn-bg: #3a2f10; --warn-fg: #ffd98a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263; --series-other: #8d938f;
   }
 }
 * { box-sizing: border-box; }
@@ -152,3 +156,21 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .trend-row { width: 100%; text-align: right; font-size: .85rem; }
 .trend-up { color: var(--danger); } .trend-down { color: var(--brand); } .trend-same { color: var(--muted); }
+
+/* price graph */
+.chart { position: relative; margin: 16px 0 4px; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; overflow: visible; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .78rem; color: var(--muted); margin-bottom: 6px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; }
+.sw.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--card); }
+.chart .grid line { stroke: var(--line); stroke-width: 1; }
+.chart .grid text, .chart .axis text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.chart .promo-mark { fill: var(--card); stroke-width: 2; }
+.chart .paid { fill: var(--fg); stroke: var(--card); stroke-width: 2; }
+.chart .end-label { fill: var(--fg); font-size: 11px; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+/* readout under the chart (a floating tooltip would cover the lines on a phone) */
+.chart-tip { margin-top: 6px; min-height: 2.6em; font-size: .82rem; display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; }
+.chart-tip div { display: inline-flex; align-items: center; gap: 6px; }
