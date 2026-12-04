@@ -66,7 +66,7 @@ function runVerification(db, id) {
 // #121 reads the label photo; when the read price equals the typed one, the price is verified.
 function verifyByLabel(db, id, readCents) {
   const p = db.prepare('SELECT * FROM purchases WHERE id = ?').get(id);
-  if (!p || p.proof !== 'label_photo' || !Number.isInteger(readCents)) return { verified: false };
+  if (!p || p.proof !== 'label_photo' || p.photo_dupe_of || !Number.isInteger(readCents)) return { verified: false };
   if (readCents !== p.price_cents) return { verified: false, mismatch: true };
   return { verified: markVerified(db, id, 'label photo matches'), rule: 'label' };
 }

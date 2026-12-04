@@ -13,7 +13,7 @@ function gapsSpent(db, boostId) {
 // Called from the points rule. Returns a ledger entry with cents, or nothing.
 function boostEntry(db, p) {
   const b = activeBoost(db, p.day);
-  if (!b || p.proof === 'online' || !earnsCents(db, p.ean)) return null;
+  if (!b || p.proof === 'online' || p.photo_dupe_of || !earnsCents(db, p.ean)) return null; // a reused photo never earns (#122)
   const earlier = db.prepare("SELECT 1 FROM purchases WHERE ean = ? AND store_id = ? AND status = 'verified' AND deleted_at IS NULL AND id != ? AND (verified_at < ? OR (verified_at = ? AND id < ?))")
     .get(p.ean, p.store_id, p.id, p.verified_at, p.verified_at, p.id);
   if (earlier) return null; // only the FIRST verified price of this product at this store

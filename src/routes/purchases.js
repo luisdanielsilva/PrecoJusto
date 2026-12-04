@@ -63,14 +63,19 @@ function purchaseRoutes(db) {
     if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'not_an_image', message: 'Só aceitamos fotos tiradas na app (JPEG).' });
     const saved = savePhoto(req.body, { dir: req.app.locals.photoDir || PHOTO_DIR });
     if (!saved.ok) return res.status(400).json({ error: 'not_an_image', message: saved.message });
-    db.prepare("UPDATE purchases SET proof = 'label_photo', photo_path = ?, photo_delete_after = ?, photo_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?").run(saved.file, saved.deleteAfter, p.id);
+    // #122: the same photo (or a near copy) can't earn twice. It is kept, but counts as a typed price.
+    const { photoHash, findDuplicate } = require('../photo-hash');
+    const hash = photoHash(req.body);
+    const dupeOf = findDuplicate(db, hash, p.id);
+    db.prepare("UPDATE purchases SET proof = 'label_photo', photo_path = ?, photo_delete_after = ?, photo_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), photo_hash = ?, photo_dupe_of = ? WHERE id = ?")
+      .run(saved.file, saved.deleteAfter, hash, dupeOf, p.id);
     // Pro scanners send their GPS fix with the photo (query: lat, lon, at) for the inside-the-store check (#120).
     const isPro = db.prepare('SELECT is_pro FROM users WHERE id = ?').pluck().get(req.user.id);
     const lat = Number(req.query.lat); const lon = Number(req.query.lon);
     if (isPro && Number.isFinite(lat) && Number.isFinite(lon) && /^\d{4}-\d{2}-\d{2}T/.test(req.query.at || '')) {
       db.prepare('UPDATE purchases SET gps_lat = ?, gps_lon = ?, gps_at = ? WHERE id = ?').run(lat, lon, String(req.query.at).slice(0, 25), p.id);
     }
-    res.status(201).json({ photo: true, delete_after: saved.deleteAfter });
+    res.status(201).json({ photo: true, delete_after: saved.deleteAfter, duplicate: Boolean(dupeOf) });
   });
 
   // Only the person who took it can see it (reviewers come with #81).
