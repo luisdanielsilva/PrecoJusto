@@ -18,6 +18,12 @@ function boostEntry(db, p) {
     .get(p.ean, p.store_id, p.id, p.verified_at, p.verified_at, p.id);
   if (earlier) return null; // only the FIRST verified price of this product at this store
   const pro = Boolean(db.prepare('SELECT is_pro FROM users WHERE id = ?').pluck().get(p.user_id));
+  if (pro) {
+    // Pro scanners are paid more, so every check must pass — otherwise nothing (not even the normal 5 c).
+    const check = require('./pro').proCheck(db, p);
+    db.prepare('UPDATE purchases SET pro_check = ? WHERE id = ?').run(check, p.id);
+    if (check !== 'ok') return null;
+  }
   const cents = pro ? b.pro_cents : b.per_price_cents;
   if (gapsSpent(db, b.id) + cents > b.gaps_cents) return null; // budget used up: no more cents
   return { reason: pro ? 'boost_gap_pro' : 'boost_gap', points: 0, cents };

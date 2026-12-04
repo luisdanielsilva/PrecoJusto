@@ -24,8 +24,10 @@ export async function capturePhoto(container) {
   });
 }
 
-export async function uploadPhoto(purchaseId, blob) {
-  const res = await fetch(`api/purchase/${purchaseId}/photo`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, credentials: 'same-origin' });
+export async function uploadPhoto(purchaseId, blob, pos = null) {
+  // The position is only used (and kept) for invited pro scanners' inside-the-store check (#120).
+  const q = pos ? `?lat=${pos.lat}&lon=${pos.lon}&at=${encodeURIComponent(pos.at)}` : '';
+  const res = await fetch(`api/purchase/${purchaseId}/photo${q}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, credentials: 'same-origin' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `HTTP ${res.status}`);
   return res.json();
 }

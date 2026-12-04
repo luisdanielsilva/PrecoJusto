@@ -144,7 +144,10 @@ export async function priceView(el, ean) {
     const r = await savePurchase({ client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day, prefill_accepted, in_store });
     if (r.status === 'rejected') { button.disabled = false; showError(r.message); return; }
     rememberStore(storeId);
-    if (photo && r.status === 'sent') uploadPhoto(r.purchase.id, photo).catch(() => toast('A foto não foi enviada.'));
+    if (photo && r.status === 'sent') {
+      const pos = await form.position.catch(() => null);
+      uploadPhoto(r.purchase.id, photo, pos && { ...pos, at: new Date().toISOString() }).catch(() => toast('A foto não foi enviada.'));
+    }
     if (photo && r.status !== 'sent') toast('Sem rede: a foto não foi guardada (só o preço).', 4000);
     toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 2500 : 4000);
     go(`#/p/${encodeURIComponent(ean)}`);
