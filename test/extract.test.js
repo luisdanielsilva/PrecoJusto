@@ -41,3 +41,10 @@ test('promotion end dates across the new year', async () => {
   assert.strictEqual(promoUntil('Promoção até 10/02/27'), '2027-02-10');
   assert.strictEqual(promoUntil('sem promoção'), null);
 });
+
+test('HTML entities in names are decoded (named and numeric)', () => {
+  const p = extractPrice(page('pingodoce-promo.html'), 'Pingo Doce', { today: new Date('2026-12-04T10:00:00Z') });
+  assert.strictEqual(p.name, 'Água com Gás Açaí Pack 4');
+  const q = extractPrice('<div data-gtm-info="{&quot;items&quot;:[{&quot;item_id&quot;:&quot;1&quot;,&quot;price&quot;:1,&quot;item_name&quot;:&quot;P&amp;atilde;o &amp;#233; &amp;#xE7; &amp;Ccedil; &amp;ecirc; 10&amp;ordm;&quot;}]}"></div>', 'Pingo Doce');
+  assert.strictEqual(q.name, 'Pão é ç Ç ê 10º');
+});

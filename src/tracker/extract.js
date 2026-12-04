@@ -1,7 +1,20 @@
 // Reads a price from a chain's product page. No AI; plain HTML.
-const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-  .replace(/&aacute;/g, 'á').replace(/&Aacute;/g, 'Á').replace(/&eacute;/g, 'é').replace(/&atilde;/g, 'ã').replace(/&ccedil;/g, 'ç')
-  .replace(/&amp;/g, '&');
+// HTML entities used in Portuguese text, plus numeric ones (&#233; &#xE9;).
+const ENTITIES = { quot: '"', apos: "'", amp: '&', lt: '<', gt: '>', nbsp: ' ', euro: '€', ordm: 'º', ordf: 'ª', deg: '°' };
+for (const [l, base] of Object.entries({ a: 'a', e: 'e', i: 'i', o: 'o', u: 'u', c: 'c', n: 'n' })) {
+  const marks = { acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', uml: '\u0308' };
+  for (const [name, mark] of Object.entries(marks)) {
+    ENTITIES[`${l}${name}`] = `${base}${mark}`.normalize('NFC');
+    ENTITIES[`${l.toUpperCase()}${name}`] = `${base.toUpperCase()}${mark}`.normalize('NFC');
+  }
+}
+const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+  if (e[0] === '#') {
+    const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : m;
+  }
+  return Object.prototype.hasOwnProperty.call(ENTITIES, e) ? ENTITIES[e] : m;
+});
 const toCents = (v) => {
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
@@ -58,7 +71,7 @@ function fromGtmInfo(html) {
       if (!item || !item.price) continue;
       const cents = toCents(item.price);
       const discount = toCents(item.discount);
-      return { price_cents: cents, old_price_cents: discount ? cents + discount : null, name: item.item_name || null, brand: item.item_brand || null, pid: String(item.item_id || '') || null, source: 'gtm-info' };
+      return { price_cents: cents, old_price_cents: discount ? cents + discount : null, name: item.item_name ? decode(item.item_name) : null, brand: item.item_brand ? decode(item.item_brand) : null, pid: String(item.item_id || '') || null, source: 'gtm-info' };
     } catch { /* next */ }
   }
   return null;
