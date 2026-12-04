@@ -4,6 +4,8 @@ const { parsePrice, MAX_CENTS } = require('../money');
 const { todayLisbon } = require('../../public/js/format.mjs');
 
 const CLIENT_ID = /^[A-Za-z0-9-]{8,64}$/;
+const path = require('node:path');
+const { savePhoto, PHOTO_DIR, MAX_BYTES } = require('../photos');
 
 function validDay(day, today) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
@@ -47,6 +49,26 @@ function purchaseRoutes(db) {
     const prefill = b.prefill_accepted === true ? 1 : b.prefill_accepted === false ? 0 : null;
     const { lastInsertRowid } = insert.run({ client_id: b.client_id, user_id: req.user.id, ean: b.ean, store_id: b.store_id, price_cents: cents, day, prefill_accepted: prefill });
     res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid) });
+  });
+
+  // A shelf-label photo for your own purchase (in-app camera, JPEG). It makes the proof "label_photo".
+  r.post('/purchase/:id/photo', express.raw({ type: ['image/jpeg'], limit: MAX_BYTES }), (req, res) => {
+    const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND deleted_at IS NULL').get(Number(req.params.id));
+    if (!p) return res.status(404).json({ error: 'not_found' });
+    if (p.user_id !== req.user.id) return res.status(403).json({ error: 'not_yours' });
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'not_an_image', message: 'Só aceitamos fotos tiradas na app (JPEG).' });
+    const saved = savePhoto(req.body, { dir: req.app.locals.photoDir || PHOTO_DIR });
+    if (!saved.ok) return res.status(400).json({ error: 'not_an_image', message: saved.message });
+    db.prepare("UPDATE purchases SET proof = 'label_photo', photo_path = ?, photo_delete_after = ? WHERE id = ?").run(saved.file, saved.deleteAfter, p.id);
+    res.status(201).json({ photo: true, delete_after: saved.deleteAfter });
+  });
+
+  // Only the person who took it can see it (reviewers come with #81).
+  r.get('/purchase/:id/photo', (req, res) => {
+    const p = db.prepare('SELECT user_id, photo_path FROM purchases WHERE id = ? AND deleted_at IS NULL').get(Number(req.params.id));
+    if (!p || !p.photo_path) return res.status(404).json({ error: 'not_found' });
+    if (p.user_id !== req.user.id) return res.status(403).json({ error: 'not_yours' });
+    res.set('Cache-Control', 'private, no-store').type('image/jpeg').sendFile(path.join(req.app.locals.photoDir || PHOTO_DIR, path.basename(p.photo_path)));
   });
 
   // The last 50 purchases from everyone in the household, newest first.

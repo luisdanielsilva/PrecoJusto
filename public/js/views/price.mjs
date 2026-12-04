@@ -6,6 +6,7 @@ import { esc } from './product.mjs';
 import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
 import { prefillFor } from '../prefill.mjs';
+import { capturePhoto, uploadPhoto } from '../photo-capture.mjs';
 import { readPosition, locationRefused, locationExplained, markExplained, nearestStore } from '../geo.mjs';
 
 export function newClientId() {
@@ -30,6 +31,8 @@ export async function priceView(el, ean) {
       <input id="price" inputmode="decimal" autocomplete="off" placeholder="ex.: 1,05" enterkeyhint="done">
       <p class="prefill-note" hidden></p>
       <p class="preview muted" aria-live="polite"></p>
+      <button type="button" class="secondary take-photo">📷 Fotografar a etiqueta (opcional)</button>
+      <div class="photo-slot"></div>
       <label for="day">Data</label>
       <input id="day" type="date" value="${today}" max="${today}">
       <p class="form-msg error" hidden></p>
@@ -104,6 +107,13 @@ export async function priceView(el, ean) {
     note.querySelector('.change-store').addEventListener('click', () => { note.hidden = true; form.querySelector('.store-button').click(); });
   }).catch(() => {});
 
+  let photo = null;
+  form.querySelector('.take-photo').addEventListener('click', async (e) => {
+    e.target.hidden = true;
+    try { photo = await capturePhoto(form.querySelector('.photo-slot')); } catch { form.querySelector('.photo-slot').innerHTML = '<p class="error small">Não foi possível abrir a câmara.</p>'; }
+    if (!photo) e.target.hidden = false;
+  });
+
   const priceInput = form.querySelector('#price');
   if (fix && fix.ean === ean) {
     priceInput.value = (fix.price_cents / 100).toFixed(2).replace('.', ',');
@@ -131,6 +141,8 @@ export async function priceView(el, ean) {
     const r = await savePurchase({ client_id: newClientId(), ean, store_id: storeId, price_cents: p.cents, day, prefill_accepted });
     if (r.status === 'rejected') { button.disabled = false; showError(r.message); return; }
     rememberStore(storeId);
+    if (photo && r.status === 'sent') uploadPhoto(r.purchase.id, photo).catch(() => toast('A foto não foi enviada.'));
+    if (photo && r.status !== 'sent') toast('Sem rede: a foto não foi guardada (só o preço).', 4000);
     toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 2500 : 4000);
     go(`#/p/${encodeURIComponent(ean)}`);
   });
