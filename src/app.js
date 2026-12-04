@@ -4,6 +4,7 @@ const express = require('express');
 const { version } = require('../package.json');
 const { identify, requireUser, identityRoutes } = require('./identity');
 const { productRoutes } = require('./routes/products');
+const { storeRoutes } = require('./routes/stores');
 
 function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false } = {}) {
   const app = express();
@@ -35,6 +36,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(identityRoutes(db, cookieSecret, { secureCookies }));
     api.use(requireUser); // every /api route below needs a known user
     api.use(productRoutes(db, events));
+    api.use(storeRoutes(db));
     app.use('/api', api);
   }
 
