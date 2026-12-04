@@ -1,0 +1,9 @@
+[Unit]
+Description=Preços: off-site backup, Sundays at 04:15
+
+[Timer]
+OnCalendar=Sun *-*-* 04:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
