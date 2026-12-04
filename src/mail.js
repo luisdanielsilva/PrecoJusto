@@ -12,12 +12,12 @@ function mailConfig(env = process.env) {
 }
 
 // → { sent: true, id } | { sent: false, reason }. Never throws for "not configured".
-async function sendMail({ to, subject, text, html, headers }, { transport, env = process.env } = {}) {
+async function sendMail({ to, subject, text, html, headers, attachments }, { transport, env = process.env } = {}) {
   const cfg = mailConfig(env);
   if (!transport && !cfg.ok) return { sent: false, reason: `email not configured (missing ${cfg.missing.join(', ')})` };
   const t = transport || nodemailer.createTransport(cfg.transport);
   if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { sent: false, reason: 'no valid address' };
-  const info = await t.sendMail({ from: cfg.from || env.MAIL_FROM || 'Preços <noreply@localhost>', to, subject, text, html, headers });
+  const info = await t.sendMail({ from: cfg.from || env.MAIL_FROM || "Preços <noreply@localhost>", to, subject, text, html, headers, attachments });
   return { sent: true, id: info.messageId, raw: info };
 }
 
