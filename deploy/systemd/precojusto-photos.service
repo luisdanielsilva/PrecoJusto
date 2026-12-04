@@ -1,0 +1,8 @@
+[Unit]
+OnFailure=precojusto-alert@%n.service
+Description=Preços: delete label photos whose time is up
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/delete-photos.js
