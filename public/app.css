@@ -232,3 +232,10 @@ a.btn.secondary { background: var(--card); color: var(--fg); border: 1px solid v
 .deal-actions .vote.on { color: var(--brand-fg); background: var(--brand); border-color: var(--brand); }
 .deal-actions .vote.down.on { background: var(--danger); border-color: var(--danger); }
 .deal-actions .score { min-width: 1.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.posts { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 10px; }
+.post { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+.bot-label { background: #e7ecff; color: #2a3f9e; border-radius: 6px; padding: 0 6px; font-size: .72rem; font-weight: 600; vertical-align: 1px; }
+.reply { display: flex; gap: 8px; } .reply input { flex: 1; } .reply.stacked { flex-direction: column; }
+textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); width: 100%; }
+.comments { width: 100%; } .new-thread summary { cursor: pointer; color: var(--brand); font-weight: 600; margin-top: 8px; }
+.comments-toggle { margin-left: 8px; font-size: .85rem; }
