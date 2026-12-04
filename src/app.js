@@ -18,6 +18,8 @@ const { attachMatcherTrigger } = require('./matcher/trigger');
 function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {}, auth = {} } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // Behind nginx (Part 2) the visitor's IP is in X-Forwarded-For; only the local proxy is trusted to set it.
+  app.set('trust proxy', 'loopback');
   app.locals.db = db;
   // Background work (Open Food Facts, matcher) listens here, so requests never wait for it.
   const events = new EventEmitter();

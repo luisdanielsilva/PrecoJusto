@@ -52,7 +52,22 @@ function sessionUser(db, cookieValue, { now = Date.now() } = {}) {
 const page = (title, body) => `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} · Preços</title><link rel="stylesheet" href="legal.css"></head><body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;
 
-function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () => process.env.APP_URL || '', limiter = null } = {}) {
+// Nobody can flood an inbox or try tokens at scale: at most 5 links per email and 20 per IP per hour.
+// Counted from login_tokens, so the limits survive a restart.
+function loginLimiter(db, { perEmail = 5, perIp = 20, now = () => Date.now() } = {}) {
+  return (email, ip) => {
+    const since = iso(now() - 3600000);
+    if (db.prepare('SELECT COUNT(*) FROM login_tokens WHERE email = ? AND created_at > ?').pluck().get(email, since) >= perEmail) {
+      return 'Já pedimos vários links para este email na última hora. Espera um pouco.';
+    }
+    if (ip && db.prepare('SELECT COUNT(*) FROM login_tokens WHERE ip = ? AND created_at > ?').pluck().get(ip, since) >= perIp) {
+      return 'Demasiados pedidos a partir desta ligação. Espera um pouco.';
+    }
+    return null;
+  };
+}
+
+function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () => process.env.APP_URL || '', limiter = loginLimiter(db) } = {}) {
   const r = express.Router();
 
   // Ask for a link. Same answer whether or not the address is known (no account guessing).
@@ -101,4 +116,4 @@ function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () =>
   return r;
 }
 
-module.exports = { authRoutes, createLoginToken, consumeLoginToken, createSession, sessionUser, SESSION_COOKIE, TOKEN_MINUTES };
+module.exports = { authRoutes, loginLimiter, createLoginToken, consumeLoginToken, createSession, sessionUser, SESSION_COOKIE, TOKEN_MINUTES };
