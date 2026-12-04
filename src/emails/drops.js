@@ -4,6 +4,7 @@ const { usualBasket } = require('../basket');
 const { median, addDays } = require('../../public/js/stats.mjs');
 const { formatPrice, formatDay } = require('../../public/js/format.mjs');
 const { sendMail } = require('../mail');
+const { wants, unsubscribeUrl } = require('../settings');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -30,14 +31,14 @@ function findDrops(db, userId, { today, minPct = 10, minCents = 20 } = {}) {
   return drops.sort((a, b) => b.pct - a.pct);
 }
 
-function buildDropEmail({ name, drops, appUrl, footer = '' }) {
+function buildDropEmail({ name, drops, appUrl, footer = '', unsubscribe = '' }) {
   const line = (d) => `${d.name} no ${d.chain}: ${formatPrice(d.price_cents)} (era ${formatPrice(d.median_cents)}, −${d.pct}%)${d.promo ? ` · promoção${d.promo_until ? ` até ${formatDay(d.promo_until)}` : ''}` : ''}`;
   const subject = drops.length === 1
     ? `Baixou: ${drops[0].name} no ${drops[0].chain}, −${drops[0].pct}%`
     : `${drops.length} produtos do teu cabaz baixaram de preço`;
   const text = [`Olá ${name},`, '', drops.length === 1 ? 'Um produto do teu cabaz está mais barato hoje:' : `${drops.length} produtos do teu cabaz estão mais baratos hoje:`, '',
     ...drops.map((d) => `  ${line(d)}`), '', 'Comparado com o preço normal dos últimos 30 dias (preço online; confirma na prateleira).',
-    `Abrir o Preços: ${appUrl}`, footer].filter((l, k, a) => l !== '' || a[k - 1] !== '').join('\n');
+    `Abrir o Preços: ${appUrl}`, footer, unsubscribe ? `Deixar de receber: ${unsubscribe}` : ''].filter((l, k, a) => l !== '' || a[k - 1] !== '').join('\n');
   const html = `<!doctype html><html lang="pt-PT"><body style="margin:0;background:#f6f7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a">
 <div style="max-width:520px;margin:0 auto;padding:24px 18px">
   <p style="margin:0 0 4px;color:#5f6661;font-size:13px">Preços · baixas de preço no teu cabaz</p>
@@ -47,12 +48,14 @@ function buildDropEmail({ name, drops, appUrl, footer = '' }) {
     <td style="padding:8px 0;border-bottom:1px solid #e6e8e7;text-align:right;white-space:nowrap"><strong>${formatPrice(d.price_cents)}</strong><br><span style="color:#0b7a3e;font-size:12px">−${d.pct}%</span></td></tr>`).join('')}</table>
   <p style="margin:12px 0 0;color:#5f6661;font-size:12px">Comparado com o preço normal dos últimos 30 dias. Preço online; confirma na prateleira.</p>
   <p style="margin:20px 0 0"><a href="${esc(appUrl)}" style="display:inline-block;background:#0b7a3e;color:#fff;text-decoration:none;padding:10px 16px;border-radius:10px">Abrir o Preços</a></p>
-  ${footer ? `<p style="margin:18px 0 0;color:#5f6661;font-size:12px">${esc(footer)}</p>` : ''}
+  <p style="margin:18px 0 0;color:#5f6661;font-size:12px">${esc(footer)}${unsubscribe ? ` <a href="${esc(unsubscribe)}" style="color:#5f6661">Deixar de receber</a>` : ''}</p>
 </div></body></html>`;
   return { subject, text, html };
 }
 
-async function sendDrops(db, { today, appUrl = process.env.APP_URL || '', send = sendMail, footerFor = () => 'No máximo um email destes por dia.', wantsEmail = () => true } = {}) {
+async function sendDrops(db, { today, appUrl = process.env.APP_URL || '', send = sendMail, secret = process.env.COOKIE_SECRET || 'dev',
+  wantsEmail = (userId, c) => wants(db, userId, c) } = {}) {
+
   const counts = { users: 0, sent: 0, no_drops: 0, already_today: 0, not_sent: 0, opted_out: 0 };
   for (const u of db.prepare('SELECT id, name, email FROM users WHERE email IS NOT NULL').all()) {
     counts.users += 1;
@@ -60,7 +63,8 @@ async function sendDrops(db, { today, appUrl = process.env.APP_URL || '', send =
     if (db.prepare("SELECT 1 FROM email_log WHERE user_id = ? AND kind = 'drops' AND key = ?").get(u.id, today)) { counts.already_today += 1; continue; }
     const drops = findDrops(db, u.id, { today });
     if (!drops.length) { counts.no_drops += 1; continue; }
-    const r = await send({ to: u.email, ...buildDropEmail({ name: u.name, drops, appUrl, footer: footerFor(u.id, 'drops') }) });
+    const link = unsubscribeUrl(appUrl, secret, u.id, 'drops');
+    const r = await send({ to: u.email, ...buildDropEmail({ name: u.name, drops, appUrl, footer: 'No máximo um email destes por dia.', unsubscribe: link }), headers: { 'List-Unsubscribe': `<${link}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
     if (!r.sent) { counts.not_sent += 1; continue; }
     db.transaction(() => {
       db.prepare("INSERT INTO email_log (user_id, kind, key) VALUES (?, 'drops', ?)").run(u.id, today);
