@@ -25,7 +25,7 @@ chmod 600 "$ENC"
 trap 'rm -f "$ENC"' EXIT
 
 # Prove it decrypts back to a valid gzip of a SQLite database before trusting it anywhere.
-( set +o pipefail; gunzip -c "$SNAP" | head -c 15 ) | grep -q "SQLite format 3" || fail "the snapshot is not a SQLite database"
+( set +o pipefail; gunzip -c "$SNAP" 2>/dev/null | head -c 15 ) | grep -q "SQLite format 3" || fail "the snapshot is not a SQLite database"
 printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --quiet --decrypt --passphrase-fd 0 "$ENC" | cmp -s - "$SNAP" \
   || fail "the encrypted copy does not decrypt back to the snapshot"
 say "encrypted and verified: $(basename "$ENC") ($(du -h "$ENC" | cut -f1))"
