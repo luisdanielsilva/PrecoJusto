@@ -39,14 +39,29 @@ function nameForm(product, onSaved) {
   return form;
 }
 
+function linkRow(l, matcherEnabled, gaveUp) {
+  let state;
+  if (l.status === 'matched' && l.latest) {
+    state = `<strong>${formatPrice(l.latest.price_cents)}</strong>${l.latest.promo ? ' <span class="promo">promoção</span>' : ''}`;
+  } else if (l.status === 'matched') state = '<span class="muted">sem preço ainda</span>';
+  else if (l.status === 'not_found') state = '<span class="muted">não encontrado</span>';
+  else if (!matcherEnabled) state = '<span class="muted">procura automática ainda não ligada</span>';
+  else if (gaveUp) state = '<span class="muted">ainda a procurar, volta mais tarde</span>';
+  else state = '<span class="muted searching">a procurar…</span>';
+  return `<li data-chain="${esc(l.chain)}"><span>${esc(l.chain)}${l.status === 'matched' && l.latest ? ` <span class="muted">· ${formatDay(l.latest.day)}</span>` : ''}</span><span>${state}</span></li>`;
+}
+
 export async function productView(el, ean) {
+  let gaveUp = false;
   el.innerHTML = `<section class="card product"><p class="muted">A carregar…</p></section>`;
   const card = el.querySelector('.product');
   let product = null;
   let purchases = [];
+  let links = [];
+  let matcherEnabled = false;
   let offline = false;
   try {
-    ({ product, purchases = [] } = await api(`product/${encodeURIComponent(ean)}`));
+    ({ product, purchases = [], links = [], matcher_enabled: matcherEnabled = false } = await api(`product/${encodeURIComponent(ean)}`));
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) { go('#/digitalizar'); return undefined; }
     offline = true;
@@ -70,6 +85,7 @@ export async function productView(el, ean) {
       ${offline ? '<p class="muted">Sem rede: os detalhes aparecem quando houver ligação.</p>' : ''}
       <div class="name-slot"></div>
       <button type="button" class="save-price">Guardar preço</button>
+      ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp)).join('')}</ul>` : ''}
       ${purchases.length ? `<h3 class="section">O que pagámos</h3><ul class="rows history">${purchases.map((x) => `
         <li><span>${formatDay(x.day)} · ${esc(x.store_name)} · ${esc(x.user_name)}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
       ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
@@ -103,5 +119,18 @@ export async function productView(el, ean) {
     if (product.off_status === 'unknown') timer = setTimeout(poll, 1500);
     else lookupDone();
   }
-  return () => clearTimeout(timer);
+  // While a chain is still being searched, ask again every 5 s for up to 3 minutes.
+  let linkTimer = null;
+  const started = Date.now();
+  const anyPending = () => links.some((l) => l.status === 'pending');
+  const pollLinks = async () => {
+    try {
+      ({ product, purchases = [], links = [] } = await api(`product/${encodeURIComponent(ean)}`));
+    } catch { /* offline: try again */ }
+    if (!anyPending()) { draw(); return; }
+    if (Date.now() - started > 3 * 60 * 1000) { gaveUp = true; draw(); return; }
+    linkTimer = setTimeout(pollLinks, 5000);
+  };
+  if (matcherEnabled && anyPending()) linkTimer = setTimeout(pollLinks, 5000);
+  return () => { clearTimeout(timer); clearTimeout(linkTimer); };
 }

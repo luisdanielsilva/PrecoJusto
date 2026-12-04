@@ -128,3 +128,9 @@ select { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid va
 h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 4px; }
 .history li { align-items: baseline; }
 .history strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.links li { align-items: baseline; }
+.promo { background: #fde7e4; color: #a3261a; border-radius: 6px; padding: 1px 6px; font-size: .75rem; }
+.searching::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 6px; border-radius: 50%; border: 2px solid var(--muted); border-top-color: transparent; animation: spin 1s linear infinite; vertical-align: -1px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .searching::after { animation: none; } }
