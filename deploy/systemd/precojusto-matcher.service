@@ -1,0 +1,8 @@
+[Unit]
+Description=Preços: matcher batch (hourly safety run)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/matcher-batch.js
+TimeoutStartSec=1h
