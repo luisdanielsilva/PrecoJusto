@@ -31,9 +31,14 @@ function basketCost(db, userId, { today, chains = trackedChains(), minShare = 0.
     promos: Object.values(c.prices).filter((p) => p.promo).length,
   }));
   const ranked = result.filter((r) => r.comparable && common.length).sort((a, b) => a.common_total_cents - b.common_total_cents);
+  const perItem = common.map((i) => ({
+    ean: i.ean, name: i.name, quantity: i.quantity,
+    prices: Object.fromEntries(compared.map((c) => [c.chain, c.prices[i.ean].price_cents])),
+  }));
   return {
     items: items.length,
     common_items: common.length,
+    per_item: perItem,
     chains: result,
     cheapest: ranked.length >= 2 ? { chain: ranked[0].chain, saves_cents: ranked[1].common_total_cents - ranked[0].common_total_cents, vs: ranked[1].chain } : null,
     source: 'online',
