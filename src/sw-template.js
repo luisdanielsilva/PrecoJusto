@@ -42,8 +42,12 @@ self.addEventListener('fetch', (event) => {
   if (path.startsWith('api/') || path === 'health' || path === 'sw.js') return;
 
   if (req.mode === 'navigate') {
-    // The app is one page: serve the cached shell, so it opens without signal.
-    event.respondWith(caches.match('index.html', { cacheName: CACHE }).then((hit) => hit || fetch(req)));
+    // Only the app itself is served from the cached shell (so it opens without signal). Every other page — the landing
+    // page, the sign-in link (entrar), the index, privacy, terms — goes to the network: serving the app shell for them
+    // sent a logged-out visitor round in a loop (app → inicio.html → app shell → …).
+    if (path === '' || path === 'index.html') {
+      event.respondWith(caches.match('index.html', { cacheName: CACHE }).then((hit) => hit || fetch(req)));
+    }
     return;
   }
   event.respondWith(caches.match(req, { cacheName: CACHE, ignoreSearch: true }).then((hit) => hit || fetch(req)));
