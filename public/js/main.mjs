@@ -3,6 +3,7 @@ import { scanView } from './views/scan.mjs';
 import { productView } from './views/product.mjs';
 import { priceView } from './views/price.mjs';
 import { purchasesView } from './views/purchases.mjs';
+import { basketView } from './views/basket.mjs';
 
 route('digitalizar', scanView);
 route('p', productView);
@@ -10,5 +11,6 @@ route('p', productView);
 route('preco', priceView);
 
 route('compras', purchasesView);
+route('cabaz', basketView);
 
 start();

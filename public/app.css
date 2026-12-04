@@ -174,3 +174,7 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 /* readout under the chart (a floating tooltip would cover the lines on a phone) */
 .chart-tip { margin-top: 6px; min-height: 2.6em; font-size: .82rem; display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; }
 .chart-tip div { display: inline-flex; align-items: center; gap: 6px; }
+.basket-items li, .addable li { align-items: center; }
+.basket .remove { color: var(--danger); font-size: .9rem; }
+.addable button { padding: 6px 12px; min-height: 36px; font-size: .9rem; }
+.rows .what { color: inherit; text-decoration: none; flex: 1; min-width: 0; }
