@@ -21,7 +21,7 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre√
 ## Stack
 
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
-- Tests: `node --test`, run with `npm test`. All 289 pass (1 network test skipped).
+- Tests: `node --test`, run with `npm test`. All 290 pass (1 network test skipped).
 - Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **038**. They are applied at start-up by `src/db.js`.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher, receipt reading, label-photo reading, weekly bot. All of it shares one monthly cap (`CLAUDE_MONTHLY_CAP_USD`), tracked in `api_spend`. **It is currently OFF: there is no API key on the server yet** (owner decision).
 - Email: Resend SMTP through nodemailer (`src/mail.js`), sending from `Pre√ßos <precos@singleuseapps.com>`.
@@ -112,6 +112,7 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 - **Payout method (#124): decided later**, with an accountant first. The report is ready (`scripts/payout-report.js`).
 - Top contributor of the month: the job proposes a winner and the owner approves by hand (`scripts/top-contributor.js approve YYYY-MM`).
 - Pro scanners are invited by the owner (`scripts/set-pro.js <id>`).
+- **The admin always has full access** (community prices, contributor-only parts) without needing a verified price (2026-12-04).
 
 ## Owner to-do (what's actually pending)
 
