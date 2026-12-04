@@ -12,7 +12,12 @@ function basketRoutes(db) {
     if (!chain) return res.status(400).json({ error: 'chain required' });
     res.json(basketHere(db, req.user.id, chain, { today: todayLisbon() }));
   });
-  r.get('/basket/cost', (req, res) => res.json(basketCost(db, req.user.id, { today: todayLisbon() })));
+  // Contributors and the household also get community prices (and the chains only they cover); others online only.
+  r.get('/basket/cost', (req, res) => {
+    const { accessLevel, FULL } = require('../access');
+    const community = FULL.has(accessLevel(db, req.user));
+    res.json(basketCost(db, req.user.id, { today: todayLisbon(), community }));
+  });
   // {action: 'add' | 'remove'}
   r.post('/basket/:ean', express.json(), (req, res) => {
     const action = req.body && req.body.action;

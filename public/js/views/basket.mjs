@@ -18,7 +18,7 @@ function costCard(cost) {
     ? `<p class="headline">Hoje o teu cabaz está mais barato no <strong>${esc(cost.cheapest.chain)}</strong>: menos ${formatPrice(cost.cheapest.saves_cents)} do que no ${esc(cost.cheapest.vs)}.</p>`
     : '<p class="muted">Ainda não há preços online suficientes para comparar o teu cabaz.</p>';
   const basis = cost.cheapest && cost.common_items < cost.items ? `<p class="muted small">Comparado nos ${cost.common_items} produtos com preço em todas as cadeias.</p>` : '';
-  return `<section class="card cost"><h2>Onde é mais barato</h2>${headline}<ul class="rows links">${rows}</ul>${basis}<p class="muted small">Preços online de hoje ou ontem. Confirma na prateleira.</p></section>`;
+  return `<section class="card cost"><h2>Onde é mais barato</h2>${headline}<ul class="rows links">${rows}</ul>${basis}<p class="muted small">${cost.source === 'mixed' ? 'Preços verificados da comunidade (últimos 14 dias) e, onde faltam, preços online de hoje ou ontem.' : 'Preços online de hoje ou ontem.'} Confirma na prateleira.</p></section>`;
 }
 
 export async function basketView(el) {
