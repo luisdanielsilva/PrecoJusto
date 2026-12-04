@@ -1,7 +1,11 @@
-// Fills stores.outline: a way's own shape; for a store mapped as a point, the building that contains it
-// (one Overpass request for all of them); otherwise a 50 m circle around the point.
+// Fills stores.outline: a way's own shape; for a store mapped as a point, the building that contains it, or failing
+// that the nearest building whose wall is within SNAP_M (shops are often mapped on the shopfront, just outside the
+// building); otherwise a 50 m circle around the point. One Overpass request for all of them.
 const { fetchOverpass } = require('./stores');
-const { pointInRing } = require('./geo-shapes');
+const { pointInRing, metersToRing } = require('./geo-shapes');
+
+// Further than this and the nearest building may be the wrong one; the 50 m circle is the safer guess.
+const SNAP_M = 10;
 
 const ringOf = (el) => (el.geometry || []).map((g) => [g.lon, g.lat]);
 
@@ -26,6 +30,13 @@ function outlinesFrom(stores, json) {
     const p = [s.lon, s.lat];
     const b = buildings.find((ring) => ring.length >= 3 && pointInRing(p, ring));
     if (b) return { id: s.id, outline: { type: 'polygon', ring: b, source: 'osm-building' } };
+    let near = null;
+    for (const ring of buildings) {
+      if (ring.length < 3) continue;
+      const d = metersToRing(p, ring);
+      if (d <= SNAP_M && (!near || d < near.d)) near = { ring, d };
+    }
+    if (near) return { id: s.id, outline: { type: 'polygon', ring: near.ring, source: 'osm-building-near' } };
     return { id: s.id, outline: { type: 'circle', center: p, radius_m: 50, source: 'fallback' } };
   });
 }
@@ -39,7 +50,7 @@ async function loadOutlines(db, { fetchJson = (q) => fetchOverpass({ query: q })
   const upd = db.prepare('UPDATE stores SET outline = ? WHERE id = ?');
   db.transaction(() => { for (const r of result) upd.run(JSON.stringify(r.outline), r.id); })();
   const by = (src) => result.filter((r) => r.outline.source === src).length;
-  return { stores: result.length, way: by('osm-way'), building: by('osm-building'), fallback: by('fallback') };
+  return { stores: result.length, way: by('osm-way'), building: by('osm-building'), near: by('osm-building-near'), fallback: by('fallback') };
 }
 
-module.exports = { outlinesFrom, outlinesQuery, loadOutlines };
+module.exports = { outlinesFrom, outlinesQuery, loadOutlines, SNAP_M };

@@ -23,7 +23,14 @@ const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
+
+// Overpass reports query and server errors as an HTML page with status 200; keep the message, not the page header.
+function overpassError(text) {
+  const m = text.match(/Error<\/strong>:\s*([^<]+)/);
+  return (m ? m[1] : text.slice(0, 80)).replace(/\s+/g, ' ').trim();
+}
 
 function overpassQuery([s, w, n, e] = BRAGA_BBOX) {
   const box = `${s},${w},${n},${e}`;
@@ -110,7 +117,7 @@ async function fetchOverpass({ query = overpassQuery(), servers = OVERPASS_SERVE
         signal: AbortSignal.timeout(60000),
       });
       const text = await res.text();
-      if (!res.ok || !text.trimStart().startsWith('{')) throw new Error(`HTTP ${res.status}: ${text.slice(0, 80).replace(/\s+/g, ' ')}`);
+      if (!res.ok || !text.trimStart().startsWith('{')) throw new Error(`HTTP ${res.status}: ${overpassError(text)}`);
       return JSON.parse(text);
     } catch (err) {
       errors.push(`${url}: ${err.message}`);

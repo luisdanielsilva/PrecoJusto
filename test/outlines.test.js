@@ -29,3 +29,30 @@ test('inside: polygon, circle, and an allowance for indoor GPS error', () => {
   assert.strictEqual(insideOutline(circle, [-8.42, 41.5503]), true);
   assert.strictEqual(insideOutline(circle, [-8.42, 41.5510]), false);
 });
+
+test('a point store just outside a building snaps to it within 10 m; further away it keeps the circle', () => {
+  const { SNAP_M } = require('../src/outlines');
+  const ring = square(-8.41, 41.56); // edges ~55 m from the centre
+  const json = { elements: [{ type: 'way', id: 9, geometry: ring.map(([lon, lat]) => ({ lon, lat })), tags: { building: 'yes' } }] };
+  const north = 41.56 + 0.0005;
+  const stores = [
+    { id: 'node/1', lat: north + 0.00005, lon: -8.41 }, // ~5.5 m outside the north wall
+    { id: 'node/2', lat: north + 0.0002, lon: -8.41 }, // ~22 m outside
+  ];
+  const r = Object.fromEntries(outlinesFrom(stores, json).map((x) => [x.id, x.outline]));
+  assert.strictEqual(SNAP_M, 10);
+  assert.strictEqual(r['node/1'].source, 'osm-building-near');
+  assert.deepStrictEqual(r['node/1'].ring, ring);
+  assert.strictEqual(r['node/2'].source, 'fallback');
+});
+
+test('metersToRing measures to the nearest wall, not just corners and midpoints', () => {
+  const { metersToRing } = require('../src/geo-shapes');
+  const ring = square(-8.42, 41.55, 0.001); // ~220 m x ~165 m
+  // 30 m north of the north wall, a quarter of the way along it: ~45 m from the nearest corner or midpoint
+  const p = [-8.42 - 0.0005, 41.551 + 30 / 110540];
+  assert.ok(Math.abs(metersToRing(p, ring) - 30) < 0.5, `got ${metersToRing(p, ring)}`);
+  assert.strictEqual(insideOutline({ type: 'polygon', ring }, p, 40), true, 'within the 40 m indoor margin');
+  assert.strictEqual(insideOutline({ type: 'polygon', ring }, p, 20), false);
+  assert.ok(metersToRing([-8.42, 41.551], ring) < 0.01, 'on the wall');
+});
