@@ -51,15 +51,26 @@ export async function productView(el, ean) {
   }
 
   const draw = () => {
-    const name = product && product.name ? esc(product.name) : 'Produto sem nome';
-    const sub = [product && product.brand, product && product.quantity].filter(Boolean).map(esc).join(' · ');
+    const p = product || {};
+    const name = p.name ? esc(p.name) : 'Produto sem nome';
+    const sub = [p.brand, p.quantity].filter(Boolean).map(esc).join(' · ');
+    const fromOff = p.off_status === 'found';
     card.innerHTML = `
-      <h2 class="product-name">${name}</h2>
-      ${sub ? `<p class="muted sub">${sub}</p>` : ''}
-      <p class="muted ean">Código ${esc(ean)}${product && product.name ? ' · <button type="button" class="link fix-name">corrigir nome</button>' : ''}</p>
+      <div class="product-head">
+        ${p.image_url ? `<img class="photo" src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="photo placeholder" aria-hidden="true"></div>'}
+        <div class="product-text">
+          <h2 class="product-name">${name}</h2>
+          ${sub ? `<p class="muted sub">${sub}</p>` : ''}
+          ${p.nutriscore ? `<span class="nutri nutri-${esc(p.nutriscore.toLowerCase())}" title="Nutri-Score ${esc(p.nutriscore)}">Nutri-Score <b>${esc(p.nutriscore)}</b></span>` : ''}
+        </div>
+      </div>
+      <p class="muted ean">Código ${esc(ean)}${p.name ? ' · <button type="button" class="link fix-name">corrigir nome</button>' : ''}</p>
       ${offline ? '<p class="muted">Sem rede: os detalhes aparecem quando houver ligação.</p>' : ''}
       <div class="name-slot"></div>
-      <button type="button" class="save-price">Guardar preço</button>`;
+      <button type="button" class="save-price">Guardar preço</button>
+      ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
+    const img = card.querySelector('img.photo');
+    if (img) img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'photo placeholder' })); });
     card.querySelector('.save-price').addEventListener('click', () => go(`#/preco/${encodeURIComponent(ean)}`));
     const fix = card.querySelector('.fix-name');
     if (fix) fix.addEventListener('click', () => showForm());

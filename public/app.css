@@ -112,3 +112,15 @@ select { font: inherit; padding: 12px; border-radius: 12px; border: 1px solid va
 .purchases .right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
 .purchases .price { font-variant-numeric: tabular-nums; }
 .purchases .del-purchase { font-size: .85rem; color: var(--danger); }
+
+/* product details */
+.product-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 6px; }
+.photo { width: 84px; height: 84px; flex: none; border-radius: 12px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+.photo.placeholder { background: var(--bg) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="1.5"><path d="M4 9h16l-1.5 10.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z"/><path d="M9 9l3-5 3 5"/></svg>') center / 44px no-repeat; }
+.product-text { min-width: 0; }
+.nutri { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 6px; font-size: .8rem; color: #fff; }
+.nutri b { font-size: .95rem; }
+.nutri-a { background: #038141; } .nutri-b { background: #85bb2f; } .nutri-c { background: #fecb02; color: #222; }
+.nutri-d { background: #ee8100; } .nutri-e { background: #e63e11; }
+.credit { font-size: .8rem; margin: 10px 0 0; }
+.credit a { color: inherit; }
