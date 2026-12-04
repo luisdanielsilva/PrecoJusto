@@ -115,16 +115,15 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 
 ## Owner to-do (what's actually pending)
 
-1. **`sudo loginctl enable-linger deploy`** on the server. **Important:** linger is OFF, so after a reboot the app and its timers don't start until someone logs in (#5).
-2. iPhone checks as the app gets used: #8, #13, #14, #19, #20, #22, #47, #49, #61, #66, #92. The owner has scanned and searched successfully on an iPhone.
-3. The price MCP (#23). It unblocks the matcher (#32–#34, #37) and the daily tracker reports (#45, #46, #55).
-4. The Anthropic API key and cap. It unblocks #76, #85, #87, #113 and #121, plus the test sets:
+1. iPhone checks as the app gets used: #8, #13, #14, #19, #20, #22, #47, #49, #61, #66, #92. The owner has scanned and searched successfully on an iPhone.
+2. The price MCP (#23). It unblocks the matcher (#32–#34, #37) and the daily tracker reports (#45, #46, #55).
+3. The Anthropic API key and cap. It unblocks #76, #85, #87, #113 and #121, plus the test sets:
    - 5 real receipts (#88);
    - 10 label photos named `<cents>.jpg` (#121).
-5. Approve the Braga basket once there are enough verified prices (#104).
-6. GitHub CI (#7) needs a token with `workflow` scope. The workflow file is kept in `docs/ci/`; move it to `.github/workflows/` once a token can push it.
-7. #15: Open Food Facts answers again from the server. The first real scan got its name, so this can probably be closed after a few more scans.
-8. #26/#27: the Pingo Doce probe runs daily (`~/apps/precojusto/logs/probes.log`). Write up the result.
+4. Approve the Braga basket once there are enough verified prices (#104).
+5. GitHub CI (#7) needs a token with `workflow` scope. The workflow file is kept in `docs/ci/`; move it to `.github/workflows/` once a token can push it.
+6. #15: Open Food Facts answers again from the server. The first real scan got its name, so this can probably be closed after a few more scans.
+7. #26/#27: the Pingo Doce probe runs daily (`~/apps/precojusto/logs/probes.log`). Write up the result.
 
 ## Things to know
 
