@@ -239,3 +239,4 @@ a.btn.secondary { background: var(--card); color: var(--fg); border: 1px solid v
 textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); width: 100%; }
 .comments { width: 100%; } .new-thread summary { cursor: pointer; color: var(--brand); font-weight: 600; margin-top: 8px; }
 .comments-toggle { margin-left: 8px; font-size: .85rem; }
+.hidden-post { opacity: .55; border: 1px dashed var(--danger); } .report { color: var(--muted) !important; margin-left: 6px; }

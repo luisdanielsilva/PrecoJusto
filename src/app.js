@@ -14,6 +14,7 @@ const { communityRoutes } = require('./routes/community');
 const { pushRoutes } = require('./routes/push');
 const { dealRoutes } = require('./routes/deals');
 const { forumRoutes } = require('./routes/forum');
+const { moderationRoutes, notBanned } = require('./routes/moderation');
 const { buildServiceWorker } = require('./pwa');
 const { attachOff } = require('./off');
 const { attachChainLinks } = require('./chain-links');
@@ -82,6 +83,8 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(identify(db, cookieSecret, { publicMode }));
     api.use(identityRoutes(db, cookieSecret, { secureCookies, publicMode }));
     api.use(requireUser); // every /api route below needs a known user
+    api.use(notBanned(db));
+    api.use(moderationRoutes(db));
     api.use(productRoutes(db, events, { matcherEnabled: matcher.enabled ?? Boolean(process.env.MATCHER_MCP), publicMode }));
     api.use(storeRoutes(db));
     api.use(purchaseRoutes(db));

@@ -14,7 +14,7 @@ export async function communityView(el) {
     card.innerHTML = `<h2>Promoções da comunidade</h2>${deals.length ? `<ul class="rows deals">${deals.map((d) => `
       <li class="link-row" data-id="${d.id}"><div class="link-top"><a class="what" href="#/p/${encodeURIComponent(d.ean)}"><strong>${esc(d.product)}</strong>${d.quantity ? ` <span class="muted">${esc(d.quantity)}</span>` : ''}</a><strong>${formatPrice(d.price_cents)}</strong></div>
         <div class="muted small">${esc(d.store)} · até ${formatDay(d.ends)} · por ${esc(d.by)}${d.note ? ` · ${esc(d.note)}` : ''}</div>
-        <div class="deal-actions small"><button type="button" class="vote up${d.my_vote === 1 ? ' on' : ''}" data-v="1" aria-label="Boa promoção">▲</button><span class="score">${d.score}</span><button type="button" class="vote down${d.my_vote === -1 ? ' on' : ''}" data-v="-1" aria-label="Não está certa">▼</button></div></li>`).join('')}</ul>` : '<p class="muted">Ainda não há promoções. Partilha uma a partir da página de um produto.</p>'}`;
+        <div class="deal-actions small"><button type="button" class="vote up${d.my_vote === 1 ? ' on' : ''}" data-v="1" aria-label="Boa promoção">▲</button><span class="score">${d.score}</span><button type="button" class="link report small" data-kind="deal" data-id="${d.id}" style="order:9;margin-left:auto">denunciar</button><button type="button" class="vote down${d.my_vote === -1 ? ' on' : ''}" data-v="-1" aria-label="Não está certa">▼</button></div></li>`).join('')}</ul>` : '<p class="muted">Ainda não há promoções. Partilha uma a partir da página de um produto.</p>'}`;
     card.addEventListener('click', async (e) => {
       const b = e.target.closest('.vote');
       if (!b) return;
@@ -59,7 +59,18 @@ export async function dealFormView(el, ean) {
 }
 
 const multiline = (s) => esc(s).replace(/\n/g, '<br>');
-const postHtml = (p) => `<li class="post"><div><strong>${esc(p.by)}</strong>${p.is_bot ? ' <span class="bot-label">bot</span>' : ''} <span class="muted small">${formatDay(p.created_at.slice(0, 10))}</span></div><div>${multiline(p.body)}</div></li>`;
+const postHtml = (p) => `<li class="post${p.hidden ? ' hidden-post' : ''}"><div><strong>${esc(p.by)}</strong>${p.is_bot ? ' <span class="bot-label">bot</span>' : ''}${p.hidden ? ' <span class="bot-label">escondido</span>' : ''} <span class="muted small">${formatDay(p.created_at.slice(0, 10))}</span>
+  <button type="button" class="link report small" data-kind="post" data-id="${p.id}">denunciar</button></div><div>${multiline(p.body)}</div></li>`;
+
+// "denunciar" anywhere on the community screens.
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('.report');
+  if (!b) return;
+  const reason = prompt('Porquê? (opcional)') ?? null;
+  if (reason === null) return;
+  try { const r = await api('report', { method: 'POST', body: { kind: b.dataset.kind, id: Number(b.dataset.id), reason } }); toast(r.message); }
+  catch (err) { toast(err instanceof ApiError ? err.message : 'Sem rede.'); }
+});
 
 // Deal comments (#110): opened under each deal.
 export function attachDealComments(card) {
@@ -121,4 +132,21 @@ export async function threadView(el, id) {
     });
   };
   draw();
+}
+
+// Moderation (#112), for the admin only.
+export async function moderationView(el) {
+  el.innerHTML = '<section class="card"><h2>Moderação</h2><p class="muted">A carregar…</p></section>';
+  const card = el.querySelector('.card');
+  let reports;
+  try { ({ reports } = await api('mod/reports')); } catch { card.innerHTML = '<h2>Moderação</h2><p class="muted">Só para administradores.</p>'; return; }
+  card.innerHTML = `<h2>Moderação</h2>${reports.length ? `<ul class="rows">${reports.map((r) => `<li><span>${esc(r.kind)} #${r.target_id} · ${r.reports} denúncia(s)<br><span class="muted small">${esc(r.reasons || '')}</span></span>
+    <button type="button" class="secondary hide-it" data-kind="${esc(r.kind)}" data-id="${r.target_id}">Esconder</button></li>`).join('')}</ul>` : '<p class="muted">Nada denunciado.</p>'}`;
+  card.addEventListener('click', async (e) => {
+    const b = e.target.closest('.hide-it');
+    if (!b) return;
+    await api('mod/hide', { method: 'POST', body: { kind: b.dataset.kind, id: Number(b.dataset.id) } });
+    b.closest('li').remove();
+    toast('Escondido.');
+  });
 }

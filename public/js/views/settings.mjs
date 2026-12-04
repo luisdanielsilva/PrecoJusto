@@ -69,7 +69,7 @@ export async function settingsView(el) {
     <p class="push-msg muted small"></p>
     <button type="button" class="secondary push-test" hidden>Enviar notificação de teste</button>
     <h3 class="section">Sistema</h3>
-    <p><a href="#/estado">Estado: as tarefas correram?</a></p>
+    <p><a href="#/estado">Estado: as tarefas correram?</a> · <a href="#/moderacao">Moderação</a></p>
     <h3 class="section">Conta</h3>
     <form class="delete-account">
       <p class="muted small">Apagar a conta remove o teu email, a alcunha, as definições e o teu histórico. Os preços que já partilhaste ficam, sem ligação a ti. Não dá para desfazer.</p>
