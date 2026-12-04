@@ -60,7 +60,8 @@ async function main() {
   migrate(db);
   const logFile = path.join(__dirname, '..', '..', 'logs', 'tracker.log');
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
-  const log = (o) => fs.appendFileSync(logFile, `${JSON.stringify({ at: new Date().toISOString(), ...o })}\n`);
+  const { appendLog } = require('../logfile');
+  const log = (o) => appendLog(logFile, JSON.stringify({ at: new Date().toISOString(), ...o }));
   try {
     const r = await recordJob(db, 'tracker', async () => {
       const counts = await runTracker(db, { log });
