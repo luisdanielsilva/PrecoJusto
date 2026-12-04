@@ -145,3 +145,8 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .row-buttons { display: flex; gap: 8px; }
 .row-buttons button { flex: 1; }
 .prefill-note { margin: 0; font-size: .9rem; color: var(--warn-fg); background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 4px; }
+.stat { background: var(--bg); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat > span { font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }

@@ -1,6 +1,7 @@
 import { api, ApiError } from '../api.mjs';
 import { go } from '../app.mjs';
-import { formatPrice, formatDay } from '../format.mjs';
+import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
+import { paidStats } from '../stats.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -37,6 +38,17 @@ function nameForm(product, onSaved) {
     }
   });
   return form;
+}
+
+function statsBlock(purchases) {
+  const s = paidStats(purchases, todayLisbon());
+  if (!s) return '';
+  const cell = (label, value, sub) => `<div class="stat"><span class="muted">${label}</span><strong>${value}</strong>${sub ? `<span class="muted">${sub}</span>` : ''}</div>`;
+  return `<div class="stats">
+    ${cell('Último', formatPrice(s.last.price_cents), formatDay(s.last.day))}
+    ${cell('Mais barato', formatPrice(s.lowest.price_cents), formatDay(s.lowest.day))}
+    ${s.average_12m ? cell('Média 12 meses', formatPrice(s.average_12m), `${s.count_12m} compra${s.count_12m === 1 ? '' : 's'}`) : ''}
+  </div>`;
 }
 
 function linkRow(l, matcherEnabled, gaveUp) {
@@ -90,6 +102,7 @@ export async function productView(el, ean) {
       <div class="name-slot"></div>
       <button type="button" class="save-price">Guardar preço</button>
       ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp)).join('')}</ul>` : ''}
+      ${statsBlock(purchases)}
       ${purchases.length ? `<h3 class="section">O que pagámos</h3><ul class="rows history">${purchases.map((x) => `
         <li><span>${formatDay(x.day)} · ${esc(x.store_name)} · ${esc(x.user_name)}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
       ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
