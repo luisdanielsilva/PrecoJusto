@@ -16,7 +16,8 @@
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",
     "better-sqlite3": "^12.11.1",
-    "express": "^4.22.3"
+    "express": "^4.22.3",
+    "nodemailer": "^10.6.3"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8"
