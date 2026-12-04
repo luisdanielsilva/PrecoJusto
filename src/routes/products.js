@@ -34,6 +34,21 @@ function productRoutes(db, events, { matcherEnabled = false } = {}) {
     res.json({ product: byEan.get(req.params.ean) });
   });
 
+  // "Produto errado?": undo a match, delete that chain's online prices for it, remember the product as wrong.
+  r.post('/product/:ean/link/:chain/reject', (req, res) => {
+    const link = db.prepare('SELECT * FROM chain_links WHERE ean = ? AND chain = ?').get(req.params.ean, req.params.chain);
+    if (!link) return res.status(404).json({ error: 'not_found' });
+    if (link.status !== 'matched' || !link.pid) return res.status(409).json({ error: 'not_matched', message: 'Não há produto associado para rejeitar.' });
+    db.transaction(() => {
+      db.prepare('INSERT OR IGNORE INTO link_rejections (ean, chain, pid, user_id) VALUES (?, ?, ?, ?)').run(link.ean, link.chain, link.pid, req.user.id);
+      db.prepare('DELETE FROM online_prices WHERE ean = ? AND chain = ?').run(link.ean, link.chain);
+      db.prepare(`UPDATE chain_links SET status = 'not_found', note = ?, pid = NULL, url = NULL, name = NULL, size = NULL,
+        fail_count = 0, last_error = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE ean = ? AND chain = ?`)
+        .run(`rejeitado por ${req.user.name} (era ${link.name || link.pid})`, link.ean, link.chain);
+    })();
+    res.json({ rejected: { chain: link.chain, pid: link.pid } });
+  });
+
   // Only reads; never creates anything.
   r.get('/product/:ean', (req, res) => {
     const product = byEan.get(req.params.ean);
