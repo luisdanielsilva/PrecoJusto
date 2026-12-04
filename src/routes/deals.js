@@ -36,6 +36,8 @@ function dealRoutes(db) {
       WHERE d.hidden = 0 AND d.ends >= ? ORDER BY score DESC, d.created_at DESC LIMIT 100`).all(req.user.id, todayLisbon());
     res.json({ deals: rows });
   });
+  r.get('/profile', (req, res) => res.json(require('../impact').profile(db, req.user.id)));
+
   r.get('/missions', onlyContributors, (req, res) => {
     const { openMissions, MISSION_POINTS } = require('../missions');
     res.json({ points: MISSION_POINTS, missions: openMissions(db, { today: todayLisbon() }) });
