@@ -1,5 +1,6 @@
 // Applies a validated matcher output to the database. Claude never writes anything itself.
 const { validateOutput } = require('./schema');
+const { sameSize, isMultipack } = require('../size');
 const { todayLisbon } = require('../../public/js/format.mjs');
 
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
@@ -39,6 +40,16 @@ function applyMatcherOutput(db, out, { day = todayLisbon() } = {}) {
       if (r.chain === 'Continente' && (!r.ean_listed || !sameEan(r.ean_listed, out.ean))) {
         reject(r, `Continente match rejected: listed EAN ${r.ean_listed || 'missing'} is not ${out.ean}`);
         continue;
+      }
+      // Chains without a listed EAN: the size must agree, and never a multipack for a single item (or the reverse).
+      if (r.chain !== 'Continente') {
+        const ours = product.quantity;
+        const theirs = r.size || r.name;
+        if (sameSize(ours, r.size) === false) { reject(r, `size differs: ours ${ours}, ${r.chain} ${r.size}`); continue; }
+        if (isMultipack(theirs) !== isMultipack(ours || product.name)) {
+          reject(r, `multipack mismatch: ours "${ours || product.name}", ${r.chain} "${theirs}"`);
+          continue;
+        }
       }
       db.prepare(`UPDATE chain_links SET status = 'matched', pid = ?, url = ?, name = ?, size = ?, note = ?,
         fail_count = 0, last_error = NULL, last_check = ?, updated_at = ? WHERE ean = ? AND chain = ?`)

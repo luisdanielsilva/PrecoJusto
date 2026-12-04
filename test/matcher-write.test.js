@@ -72,3 +72,17 @@ test('not_found is recorded with its reason; one bad result does not block the g
 test('schema: a well-formed output passes', () => {
   assert.strictEqual(validateOutput({ ean: EAN, results: [pd(), ct()] }).ok, true);
 });
+
+test('Pingo Doce: a different size or a multipack for a single item is rejected', async (t) => {
+  const { db, links } = await setup(t);
+  db.prepare("UPDATE products SET name = 'Coca-Cola Original', quantity = '330 ml' WHERE ean = ?").run(EAN);
+  let r = applyMatcherOutput(db, { ean: EAN, results: [pd({ size: '1,5 L' })] });
+  assert.match(r.rejected[0].error, /size differs/);
+  r = applyMatcherOutput(db, { ean: EAN, results: [pd({ size: '6 x 330 ml', name: 'Coca-Cola pack 6' })] });
+  assert.match(r.rejected[0].error, /size differs|multipack/);
+  r = applyMatcherOutput(db, { ean: EAN, results: [pd({ size: null, name: 'Coca-Cola Original pack 6' })] });
+  assert.match(r.rejected[0].error, /multipack mismatch/);
+  assert.strictEqual(links()[1].status, 'pending');
+  r = applyMatcherOutput(db, { ean: EAN, results: [pd({ size: '0,33 L' })] });
+  assert.strictEqual(r.applied.length, 1, 'same size written differently is accepted');
+});
