@@ -40,6 +40,32 @@ function totals(db, userId, { since = '2000-01-01' } = {}) {
   return db.prepare('SELECT COALESCE(SUM(points), 0) AS points, COALESCE(SUM(cents), 0) AS cents FROM points WHERE user_id = ? AND created_at >= ?').get(userId, since);
 }
 
+// Participation points (owner decision 2026-12-05): +1 for every price you save, at once, so the effort is rewarded
+// before any confirmation. Not stored in the ledger (which only ever holds points for verified prices): they are
+// worked out from your saved prices, so deleting a price or having it flagged as an outlier takes its point away.
+// Limits against made-up prices: the same product, store and day counts once; the price must be dated within 7 days
+// of saving; at most SAVED_DAILY_CAP a day. They are shown and add to your total, but Contribuidor de topo and the
+// monthly prize stay on confirmed points only.
+const SAVED_POINTS = 1;
+const SAVED_DAILY_CAP = 10;
+function savedPointRows(db, userId) {
+  return db.prepare(`
+    WITH eligible AS (
+      SELECT id, created_at, ROW_NUMBER() OVER (PARTITION BY ean, store_id, day ORDER BY id) AS dup
+      FROM purchases WHERE user_id = ? AND deleted_at IS NULL AND status != 'flagged' AND day >= date(created_at, '-7 days')
+    ), capped AS (
+      SELECT id, created_at, ROW_NUMBER() OVER (PARTITION BY date(created_at) ORDER BY id) AS n FROM eligible WHERE dup = 1
+    )
+    SELECT id, created_at FROM capped WHERE n <= ? ORDER BY id`).all(userId, SAVED_DAILY_CAP);
+}
+function savedPoints(db, userId, { since = '2000-01-01' } = {}) {
+  return savedPointRows(db, userId).filter((r) => r.created_at >= since).length * SAVED_POINTS;
+}
+// Did this purchase earn its participation point? (For the "+1 ponto" right after saving.)
+function savedPointFor(db, userId, purchaseId) {
+  return savedPointRows(db, userId).some((r) => r.id === purchaseId) ? SAVED_POINTS : 0;
+}
+
 // What a person sees about their own points: totals, where they came from, the latest prices that earned them, prices
 // still waiting for confirmation (they earn on confirmation), and the rules (from the same constants that award them).
 const PENDING_DAYS = 7; // a typed price can still be confirmed by a second person within 7 days (src/pool.js)
@@ -56,13 +82,22 @@ function pointsSummary(db, userId, { now = Date.now() } = {}) {
     .map((r) => ({ ...r, reasons: r.reasons.split(',') }));
   const pending = db.prepare(`SELECT COUNT(*) FROM purchases WHERE user_id = ? AND status = 'pending' AND deleted_at IS NULL AND day >= ?`)
     .pluck().get(userId, new Date(now - PENDING_DAYS * 86400000).toISOString().slice(0, 10));
+  const confirmed = totals(db, userId).points;
+  const saved = savedPoints(db, userId);
+  const today = new Date(now).toISOString().slice(0, 10);
+  const savedRows = savedPointRows(db, userId);
+  if (saved) byReason.push({ reason: 'saved', points: saved, times: saved / SAVED_POINTS });
+  byReason.sort((a, b) => b.points - a.points);
   return {
-    total: totals(db, userId).points,
-    this_month: totals(db, userId, { since: `${month}-01` }).points,
+    total: confirmed + saved,
+    confirmed_total: confirmed,
+    saved_total: saved,
+    saved_today: savedRows.filter((r) => r.created_at.slice(0, 10) === today).length,
+    this_month: totals(db, userId, { since: `${month}-01` }).points + savedPoints(db, userId, { since: `${month}-01` }),
     last_90_days: totals(db, userId, { since: iso(now - 90 * 86400000) }).points,
     by_reason: byReason, recent, pending, pending_days: PENDING_DAYS,
-    rules: { typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS },
+    rules: { saved: SAVED_POINTS, saved_daily_cap: SAVED_DAILY_CAP, typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS },
   };
 }
 
-module.exports = { awardFor, orphanPoints, totals, pointsSummary, setPointsRule, BASE, FIRST_OF_WEEK };
+module.exports = { awardFor, orphanPoints, totals, pointsSummary, savedPoints, savedPointFor, setPointsRule, BASE, FIRST_OF_WEEK, SAVED_POINTS, SAVED_DAILY_CAP };

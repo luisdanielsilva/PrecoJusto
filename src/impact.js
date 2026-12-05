@@ -18,7 +18,9 @@ function profile(db, userId) {
   const thisMonth = totals(db, userId, { since: `${month}-01` });
   return {
     views_this_month: db.prepare('SELECT views FROM impact WHERE user_id = ? AND month = ?').pluck().get(userId, month) || 0,
-    points_total: all.points, points_this_month: thisMonth.points,
+    // the total includes participation points (+1 per saved price), like the header and "Os meus pontos"
+    points_total: all.points + require('./points').savedPoints(db, userId),
+    points_this_month: thisMonth.points + require('./points').savedPoints(db, userId, { since: `${month}-01` }),
     verified_prices: db.prepare("SELECT COUNT(*) FROM purchases WHERE user_id = ? AND status = 'verified' AND deleted_at IS NULL").pluck().get(userId),
     stores: db.prepare("SELECT COUNT(DISTINCT store_id) FROM purchases WHERE user_id = ? AND status = 'verified' AND deleted_at IS NULL").pluck().get(userId),
   };
