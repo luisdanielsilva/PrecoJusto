@@ -96,6 +96,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(settingsRoutes(db));
     api.use(receiptRoutes(db));
     api.use(communityRoutes(db));
+    api.use(require('./routes/stats').statsRoutes(db));
     api.use(pushRoutes(db));
     api.use(dealRoutes(db));
     api.use(forumRoutes(db));

@@ -3,6 +3,7 @@ import { go, state } from '../app.mjs';
 import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
 import { paidStats, trend } from '../stats.mjs';
 import { chartModel, renderChart } from '../chart.mjs';
+import { productStatsBlock } from './stats.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -119,6 +120,7 @@ export async function productView(el, ean) {
       <a class="share-deal small" href="#/promocao/${encodeURIComponent(ean)}">Viste uma promoção? Partilha-a</a>
       ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp, online)).join('')}</ul>` : ''}
       <div class="community"></div>
+      <div class="full-stats"></div>
       ${statsBlock(purchases)}
       <div class="chart"></div>
       ${purchases.length ? `<h3 class="section">${onlyMine ? 'Os meus preços' : 'O que pagámos'}</h3><ul class="rows history">${purchases.map((x) => `
@@ -132,6 +134,8 @@ export async function productView(el, ean) {
       if (model) renderChart(chartEl, model);
     };
     drawChart();
+    // Contribuidores de topo and admins: the full statistics for this product.
+    if (state.user && ['top', 'admin', 'household'].includes(state.user.level)) productStatsBlock(card.querySelector('.full-stats'), ean);
     api(`product/${encodeURIComponent(ean)}/community`).then((c) => {
       const box = card.querySelector('.community');
       if (!box) return;

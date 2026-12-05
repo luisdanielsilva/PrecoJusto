@@ -13,7 +13,7 @@ const reply = (status, body) => async (url, init) => {
 test('a found product is mapped to our fields, sending the User-Agent their policy asks for', async () => {
   const r = await fetchProduct('5000112637922', { fetchImpl: reply(200, found) });
   assert.deepStrictEqual(r, { status: 'found', fields: {
-    name: 'Coca-Cola Original', brand: 'Coca-Cola', quantity: '330 ml', category: 'Refrigerantes',
+    name: 'Coca-Cola Original', brand: 'Coca-Cola', quantity: '330 ml', category: 'Refrigerantes', category_group: 'Refrigerantes',
     image_url: found.product.image_front_url, nutriscore: 'E' } });
   assert.match(reply.last.url, /\/api\/v2\/product\/5000112637922\.json\?fields=/);
   assert.match(reply.last.init.headers['user-agent'], /^PrecoJusto\/[\d.]+ \(https:\/\/github\.com\/luisdanielsilva\/PrecoJusto\)$/);
@@ -48,6 +48,7 @@ test('enrich fills the product; a name typed by the user is never overwritten', 
   assert.strictEqual(p.name_source, 'off');
   assert.strictEqual(p.off_status, 'found');
   assert.strictEqual(p.nutriscore, 'E');
+  assert.strictEqual(p.category_group, 'Refrigerantes');
 
   db.prepare("UPDATE products SET name = 'Coca de casa', name_source = 'user'").run();
   await enrichProduct(db, '5000112637922', { fetchImpl: reply(200, found) });
@@ -88,4 +89,12 @@ test('live Open Food Facts (only with NETWORK_TESTS=1)', { skip: !process.env.NE
   const r = await fetchProduct('5000112637922', { timeoutMs: 15000 });
   assert.strictEqual(r.status, 'found');
   assert.ok(r.fields.name);
+});
+
+test('category group: the most specific known group wins; unknown tags give none', () => {
+  const { groupOf } = require('../src/off');
+  assert.strictEqual(groupOf(['en:beverages', 'en:hot-beverages', 'en:coffees', 'en:ground-coffees']), 'Café');
+  assert.strictEqual(groupOf(['en:dairies', 'en:milks', 'en:semi-skimmed-milks']), 'Leite');
+  assert.strictEqual(groupOf(['en:plant-based-foods', 'en:something-rare']), null);
+  assert.strictEqual(groupOf(undefined), null);
 });

@@ -5,6 +5,26 @@ import { esc } from './product.mjs';
 import { storePicker } from '../store-picker.mjs';
 import { parsePrice } from '../money.mjs';
 
+// Contribuidor de topo: the way in to the full statistics, or how far you are from it.
+function topCard(el) {
+  api('stats/me').then((m) => {
+    const c = document.createElement('section');
+    c.className = 'card top-card';
+    if (m.stats) {
+      c.innerHTML = `<h2>Estatísticas completas</h2><p class="muted small">${m.level === 'admin' ? 'Como administrador' : 'Como contribuidor de topo'}, vês as lojas mais baratas, preços por loja, subidas e descidas e a evolução dos preços.</p>
+        <a class="btn" href="#/estatisticas">Ver estatísticas</a>`;
+    } else {
+      const share = Math.round(m.share * 100);
+      const missing = Math.max(0, m.cutoff - m.points);
+      c.innerHTML = `<h2>Contribuidor de topo</h2>
+        <p class="muted small">Os ${share} % com mais pontos verificados nos últimos ${m.days} dias veem as estatísticas completas dos preços.</p>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${m.cutoff}" aria-valuenow="${m.points}"><i style="width:${Math.min(100, Math.round((m.points / Math.max(1, m.cutoff)) * 100))}%"></i></div>
+        <p class="small">Tens <strong>${m.points}</strong> ${m.points === 1 ? 'ponto' : 'pontos'}${missing ? `; faltam <strong>${missing}</strong>` : ''}.${m.rank ? ` <span class="muted">${m.rank}.º de ${m.of}</span>` : ''}</p>`;
+    }
+    if (el.isConnected) el.prepend(c);
+  }).catch(() => {});
+}
+
 export async function communityView(el) {
   el.innerHTML = '<section class="card deals-card"><h2>Promoções da comunidade</h2><p class="muted">A carregar…</p></section>';
   api('missions').then(({ missions, points }) => {
@@ -17,6 +37,7 @@ export async function communityView(el) {
     el.insertBefore(m, el.querySelector('.forum'));
   }).catch(() => {});
   forumCard(el);
+  topCard(el);
   const card = el.querySelector('.deals-card');
   try {
     const { deals } = await api('deals');

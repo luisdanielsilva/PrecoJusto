@@ -21,8 +21,8 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre√
 ## Stack
 
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
-- Tests: `node --test`, run with `npm test`. All 290 pass (1 network test skipped).
-- Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **038**. They are applied at start-up by `src/db.js`.
+- Tests: `node --test`, run with `npm test`. All 294 pass (1 network test skipped).
+- Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **039**. They are applied at start-up by `src/db.js`.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher, receipt reading, label-photo reading, weekly bot. All of it shares one monthly cap (`CLAUDE_MONTHLY_CAP_USD`), tracked in `api_spend`. **It is currently OFF: there is no API key on the server yet** (owner decision).
 - Email: Resend SMTP through nodemailer (`src/mail.js`), sending from `Pre√ßos <precos@singleuseapps.com>`.
 - Web push: VAPID keys, with the `web-push` library.
@@ -113,6 +113,7 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 - Top contributor of the month: the job proposes a winner and the owner approves by hand (`scripts/top-contributor.js approve YYYY-MM`).
 - Pro scanners are invited by the owner (`scripts/set-pro.js <id>`).
 - **The admin always has full access** (community prices, contributor-only parts) without needing a verified price (2026-12-04).
+- **Contribuidor de topo** (2026-12-05): the top 10 % by verified points in 90 days (at least 1 place, at least 10 points; admins and banned people are not ranked) see the full price statistics (`src/stats.js`, `#/estatisticas`), as do admins. The owner can grant it by hand: `scripts/set-top.js <id> [off]`. Statistics are aggregates of verified prices only; a single store needs 3+ prices from 2+ people. No CSV export (owner decision).
 
 ## Owner to-do (what's actually pending)
 
