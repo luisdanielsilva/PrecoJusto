@@ -60,7 +60,7 @@ function identify(db, secret, { publicMode = false } = {}) {
 
 function requireUser(req, res, next) {
   if (req.user) return next();
-  res.status(401).json({ error: 'unknown_user', message: 'Quem és tu? Escolhe o teu nome primeiro.' });
+  res.status(401).json({ error: 'unknown_user', message: 'Tens de entrar primeiro.' });
 }
 
 function identityRoutes(db, secret, { secureCookies = false, publicMode = false } = {}) {
