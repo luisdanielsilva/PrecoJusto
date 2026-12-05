@@ -16,6 +16,7 @@ const { dealRoutes } = require('./routes/deals');
 const { forumRoutes } = require('./routes/forum');
 const { moderationRoutes, notBanned } = require('./routes/moderation');
 const { buildServiceWorker } = require('./pwa');
+const { errorMessage } = require('../public/js/errors.mjs');
 const { attachOff } = require('./off');
 const { attachChainLinks } = require('./chain-links');
 const { internalRoutes } = require('./internal');
@@ -26,6 +27,13 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
   app.disable('x-powered-by');
   // Behind nginx (Part 2) the visitor's IP is in X-Forwarded-For; only the local proxy is trusted to set it.
   app.set('trust proxy', 'loopback');
+  // Any error answer without a message gets one in pt-PT, so a code like 'not_found' never reaches a screen.
+  app.use((req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body) => json(res.statusCode >= 400 && body && body.error && !body.message
+      ? { ...body, message: errorMessage(body.error, res.statusCode) } : body);
+    next();
+  });
   app.locals.db = db;
   // Background work (Open Food Facts, matcher) listens here, so requests never wait for it.
   const events = new EventEmitter();
@@ -103,8 +111,23 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     app.use('/api', api);
   }
 
+  // Unknown address: a page in Portuguese for a browser, JSON for the app.
   app.use((req, res) => {
-    res.status(404).json({ error: 'not_found' });
+    if (!req.path.startsWith('/api') && /text\/html/.test(req.get('accept') || '')) {
+      return res.status(404).type('html').send(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Página não encontrada · Preços</title><link rel="stylesheet" href="legal.css"></head><body><main><h1>Página não encontrada</h1>
+<p>Esta página não existe.</p><p><a href="./">Voltar ao Preços</a></p></main></body></html>`);
+    }
+    res.status(404).json({ error: 'not_found', message: errorMessage('not_found', 404) });
+  });
+
+  // Anything unexpected: logged here, a message in Portuguese for the person (never a stack trace).
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    const status = err.status || err.statusCode || 500;
+    if (status >= 500) console.error(err);
+    const code = status >= 500 ? 'server_error' : status === 413 ? 'too_large' : 'bad_request';
+    res.status(status).json({ error: code, message: errorMessage(code, status) });
   });
 
   return app;

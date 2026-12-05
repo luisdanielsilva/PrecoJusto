@@ -1,4 +1,4 @@
-// Full price statistics (Contribuidores de topo and admins) and, for everyone, where they stand for that level.
+// Full price statistics (Contribuidores de topo and admins) and, for everyone, their points and where they stand.
 const express = require('express');
 const { accessLevel, requireStats, topStanding, STATS, TOP_SHARE } = require('../access');
 const stats = require('../stats');
@@ -10,6 +10,12 @@ function statsRoutes(db) {
   r.get('/stats/me', (req, res) => {
     const level = accessLevel(db, req.user);
     res.json({ level, stats: STATS.has(level), share: TOP_SHARE, ...topStanding(db, req.user.id) });
+  });
+  // Your own points (everyone): totals, where they came from, what is waiting, how to earn more, and your standing.
+  r.get('/points', (req, res) => {
+    const { pointsSummary } = require('../points');
+    const level = accessLevel(db, req.user);
+    res.json({ ...pointsSummary(db, req.user.id), level, standing: { stats: STATS.has(level), share: TOP_SHARE, ...topStanding(db, req.user.id) } });
   });
   const only = requireStats(db);
   r.get('/stats/overview', only, (req, res) => {

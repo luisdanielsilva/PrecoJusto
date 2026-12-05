@@ -1,7 +1,9 @@
 // Small fetch wrapper. Paths are relative so the app also works under a sub-path later (#69).
+import { errorMessage } from './errors.mjs';
+
 export class ApiError extends Error {
   constructor(status, body) {
-    super((body && (body.message || body.error)) || `HTTP ${status}`);
+    super((body && body.message) || errorMessage(body && body.error, status)); // always pt-PT, never a code
     this.status = status;
     this.body = body;
   }

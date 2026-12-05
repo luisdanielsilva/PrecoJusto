@@ -21,7 +21,7 @@ test('unknown paths answer 404 as JSON', async (t) => {
   await new Promise((resolve) => server.once('listening', resolve));
   const res = await fetch(`http://127.0.0.1:${server.address().port}/nope`);
   assert.strictEqual(res.status, 404);
-  assert.deepStrictEqual(await res.json(), { error: 'not_found' });
+  assert.deepStrictEqual(await res.json(), { error: 'not_found', message: 'Não encontrámos isto.' });
 });
 
 test('GET / serves the app shell in Portuguese', async (t) => {
