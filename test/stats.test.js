@@ -127,3 +127,26 @@ test('movers and the chained trend; stale needs 2 buyers', async (t) => {
   db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES ('st-2-xxxxxxxx', 202, '3000000000001', 'l1', 100, ?)").run(day(1));
   assert.deepStrictEqual(stats.stale(db).map((x) => [x.name, x.buyers, x.last_verified]), [['Raro', 2, null]]);
 });
+
+test('my points: totals, where they came from, latest, waiting for confirmation, and the rules as awarded', async (t) => {
+  const ctx = await startApp(t, { publicMode: true });
+  const { db } = ctx;
+  const ana = await login(ctx, 'pontos@example.com');
+  const { id } = await (await ctx.get('/api/me', ana)).json();
+  db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('ps', 'Lidl', 'Lidl Infias', 41.5, -8.4)").run();
+  db.prepare("INSERT INTO products (ean, name) VALUES ('4000000000001', 'Leite')").run();
+  const add = (status, ago) => db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, status) VALUES (?, ?, '4000000000001', 'ps', 99, ?, ?)")
+    .run(`mp-${status}-${ago}-xxxxxxxx`, id, day(ago), status).lastInsertRowid;
+  const v = add('verified', 2);
+  db.prepare("INSERT INTO points (user_id, purchase_id, reason, points) VALUES (?, ?, 'verified_typed', 1), (?, ?, 'first_of_week', 3)").run(id, v, id, v);
+  add('pending', 1); add('pending', 30); // the old one can no longer be confirmed
+  const p = await (await ctx.get('/api/points', ana)).json();
+  assert.deepStrictEqual([p.total, p.this_month >= 0, p.last_90_days, p.pending, p.pending_days], [4, true, 4, 1, 7]);
+  assert.deepStrictEqual(p.by_reason.map((x) => [x.reason, x.points]), [['first_of_week', 3], ['verified_typed', 1]]);
+  assert.deepStrictEqual(p.recent.map((x) => [x.name, x.store, x.points, x.reasons.sort()]), [['Leite', 'Lidl Infias', 4, ['first_of_week', 'verified_typed']]]);
+  const { BASE, FIRST_OF_WEEK } = require('../src/points');
+  const { MISSION_POINTS } = require('../src/missions');
+  assert.deepStrictEqual(p.rules, { typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS });
+  assert.strictEqual(p.standing.points, 4);
+  assert.strictEqual(p.level, 'member');
+});

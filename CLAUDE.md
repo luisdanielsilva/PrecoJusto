@@ -21,7 +21,7 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre�
 ## Stack
 
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
-- Tests: `node --test`, run with `npm test`. All 294 pass (1 network test skipped).
+- Tests: `node --test`, run with `npm test`. All 297 pass (1 network test skipped).
 - Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **039**. They are applied at start-up by `src/db.js`.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher, receipt reading, label-photo reading, weekly bot. All of it shares one monthly cap (`CLAUDE_MONTHLY_CAP_USD`), tracked in `api_spend`. **It is currently OFF: there is no API key on the server yet** (owner decision).
 - Email: Resend SMTP through nodemailer (`src/mail.js`), sending from `Preços <precos@singleuseapps.com>`.
@@ -131,6 +131,7 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 
 - **The data is real** once people use it. Test against a scratch database (`tools/devserver.sh`), never the live one.
 - After a UI change, take a screenshot at phone width (`tools/ui-shot.js`) and look at it before calling it done.
+- **Everything a person sees is pt-PT (pt-PT, not pt-BR).** Error codes never reach a screen: `public/js/errors.mjs` gives the message, filled in by the server for any error sent without one and by the app for bare HTTP answers (nginx 429/502). Owner-only command-line tools and logs stay in English.
 - `\b` doesn't work after accented characters in JS regexes; use Unicode-aware lookarounds.
 - Overpass (OSM) servers are often at capacity or broken, so the loaders fall back to other servers (four, `src/stores.js`). Store outlines cover 85 % of stores (78 of 92, measured 2026-12-04; target 90 %). The other 14 are small shops with no OSM building within 10 m (11 have none mapped at all; 3 have one 19–24 m away, too far to trust); they keep the 50 m circle. Getting to 90 % needs those buildings mapped in OSM (#77).
 - The duplicate-photo threshold (40 of 256 bits) was tuned on generated images. Check `node scripts/photo-dupes.js` once real photos exist; raise `PHOTO_DUP_BITS` if different labels get matched.

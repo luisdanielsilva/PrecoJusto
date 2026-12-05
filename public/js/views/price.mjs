@@ -185,7 +185,7 @@ export async function priceView(el, ean) {
         .catch(() => toast('A foto não foi enviada.'));
     }
     if (photo && r.status !== 'sent') toast('Sem rede: a foto não foi guardada (só o preço).', 4000);
-    toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 2500 : 4000);
+    toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}. Ganhas pontos quando for confirmado.` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 3500 : 4000);
     go(`#/p/${encodeURIComponent(ean)}`);
   });
   priceInput.focus();

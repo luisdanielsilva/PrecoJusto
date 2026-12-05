@@ -1,4 +1,5 @@
 // Takes a label photo with the in-app camera (never the gallery). The canvas re-encode also drops the phone's metadata.
+import { errorMessage } from './errors.mjs';
 export async function capturePhoto(container) {
   container.innerHTML = `<div class="viewfinder"><video playsinline muted></video></div>
     <div class="row-buttons"><button type="button" class="shoot">Tirar foto</button><button type="button" class="secondary cancel">Cancelar</button></div>`;
@@ -28,6 +29,6 @@ export async function uploadPhoto(purchaseId, blob, pos = null) {
   // The position is only used (and kept) for invited pro scanners' inside-the-store check (#120).
   const q = pos ? `?lat=${pos.lat}&lon=${pos.lon}&at=${encodeURIComponent(pos.at)}` : '';
   const res = await fetch(`api/purchase/${purchaseId}/photo${q}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, credentials: 'same-origin' });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `HTTP ${res.status}`);
+  if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message || errorMessage(b.error, res.status)); }
   return res.json();
 }

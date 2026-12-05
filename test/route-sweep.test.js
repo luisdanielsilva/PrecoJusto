@@ -46,3 +46,28 @@ test('Part 1 mode is unchanged: the Tailscale header identifies the user', async
   const { get } = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
   assert.strictEqual((await get('/api/me', { headers: { 'Tailscale-User-Login': 'a@x' } })).status, 200);
 });
+
+test('every error answer carries a pt-PT message; unknown pages get a Portuguese page', async (t) => {
+  const { call, base } = await startApp(t, { publicMode: true });
+  const api404 = await (await call('GET', '/api/nao-existe')).json();
+  assert.ok(api404.message && !/not_found|Cannot/.test(api404.message), JSON.stringify(api404));
+  const page = await fetch(`${base}/nao-existe`, { headers: { accept: 'text/html' } });
+  assert.strictEqual(page.status, 404);
+  assert.match(await page.text(), /<html lang="pt-PT">[\s\S]*Página não encontrada/);
+  const bad = await fetch(`${base}/api/auth/request`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{not json' });
+  assert.strictEqual(bad.status, 400);
+  const b = await bad.json();
+  assert.match(b.message, /Pedido inválido/);
+  assert.doesNotMatch(JSON.stringify(b), /SyntaxError|at JSON/);
+});
+
+test('the app turns any error into pt-PT, including bare HTTP answers from the web server', async () => {
+  const { errorMessage } = await import('../public/js/errors.mjs');
+  const { ApiError } = await import('../public/js/api.mjs');
+  assert.strictEqual(new ApiError(429, null).message, errorMessage(null, 429));
+  assert.match(new ApiError(429, null).message, /Demasiados pedidos/);
+  assert.match(new ApiError(502, null).message, /servidor não está disponível/);
+  assert.strictEqual(new ApiError(400, { error: 'bad_action' }).message, 'Ação inválida.');
+  assert.strictEqual(new ApiError(400, { error: 'x', message: 'Já tem mensagem.' }).message, 'Já tem mensagem.');
+  assert.doesNotMatch(new ApiError(418, { error: 'weird_code' }).message, /weird|HTTP/);
+});
