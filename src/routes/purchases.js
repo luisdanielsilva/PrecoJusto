@@ -52,7 +52,8 @@ function purchaseRoutes(db) {
     const check = checkOutlier(db, lastInsertRowid);
     runVerification(db, lastInsertRowid);
     req.app.locals.events?.emit('purchase:created', lastInsertRowid);
-    res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid), flagged: check ? check.flagged : false });
+    const points = require('../points').savedPointFor(db, req.user.id, lastInsertRowid); // +1 for saving (0 past the limits)
+    res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid), flagged: check ? check.flagged : false, points });
   });
 
   // A shelf-label photo for your own purchase (in-app camera, JPEG). It makes the proof "label_photo".

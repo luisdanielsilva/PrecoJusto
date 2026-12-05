@@ -1,5 +1,5 @@
 import { api } from '../api.mjs';
-import { go, toast, state } from '../app.mjs';
+import { go, toast, state, refreshPoints } from '../app.mjs';
 import { parsePrice } from '../money.mjs';
 import { formatPrice, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
@@ -185,7 +185,10 @@ export async function priceView(el, ean) {
         .catch(() => toast('A foto não foi enviada.'));
     }
     if (photo && r.status !== 'sent') toast('Sem rede: a foto não foi guardada (só o preço).', 4000);
-    toast(r.status === 'sent' ? `Guardado: ${formatPrice(p.cents)}. Ganhas pontos quando for confirmado.` : 'Guardado no telemóvel, envia quando houver rede', r.status === 'sent' ? 3500 : 4000);
+    if (r.status === 'sent') {
+      toast(r.points ? `Guardado: ${formatPrice(p.cents)}. +${r.points} ponto! Mais pontos quando for confirmado.` : `Guardado: ${formatPrice(p.cents)}. Ganhas pontos quando for confirmado.`, 3500);
+      refreshPoints();
+    } else toast('Guardado no telemóvel, envia quando houver rede', 4000);
     go(`#/p/${encodeURIComponent(ean)}`);
   });
   priceInput.focus();

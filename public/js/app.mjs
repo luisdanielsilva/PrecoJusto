@@ -126,22 +126,24 @@ async function showWaiting() {
   el.textContent = `${n} por enviar`;
 }
 
-// "⭐ 12" in the header, and "+N pontos" when prices of yours were confirmed since you last looked. Points are only
+// "⭐ 12" in the header (all your points), and "+N pontos" when prices of yours were confirmed since you last looked. Points are only
 // earned on confirmation, which happens later (another person, a label photo or a receipt), so it's news worth showing.
-async function refreshPoints() {
+export async function refreshPoints() {
   if (!state.user) return;
   let total;
-  try { ({ total } = await api('points')); } catch { return; }
+  let confirmed;
+  try { ({ total, confirmed_total: confirmed } = await api('points')); } catch { return; }
   const badge = $('#points');
   badge.hidden = false;
   badge.textContent = `⭐ ${total}`;
   let seen = null;
   try { seen = localStorage.getItem('pj_points_seen'); } catch { /* private mode */ }
-  if (seen !== null && total > Number(seen)) {
-    const n = total - Number(seen);
+  // Only confirmations are news: your own +1 for saving was already shown when you saved.
+  if (seen !== null && confirmed > Number(seen)) {
+    const n = confirmed - Number(seen);
     toast(`Ganhaste +${n} ${n === 1 ? 'ponto' : 'pontos'} com preços confirmados. Obrigado!`, 4000);
   }
-  try { localStorage.setItem('pj_points_seen', String(total)); } catch { /* private mode */ }
+  try { localStorage.setItem('pj_points_seen', String(confirmed)); } catch { /* private mode */ }
 }
 
 export async function start() {
@@ -157,7 +159,7 @@ export async function start() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPoints(); });
   // Send what was saved without signal: now, when the phone is back online, and every minute while anything waits.
   startAutoSync({
-    onDone: (r) => { if (!r.stopped) setOnline(true); if (r.sent) toast(`${r.sent} preço(s) enviado(s).`); },
+    onDone: (r) => { if (!r.stopped) setOnline(true); if (r.sent) { toast(`${r.sent} preço(s) enviado(s).`); refreshPoints(); } },
     onTick: () => { if (navigator.onLine !== state.online) setOnline(navigator.onLine); },
   });
 }

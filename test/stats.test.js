@@ -141,12 +141,42 @@ test('my points: totals, where they came from, latest, waiting for confirmation,
   db.prepare("INSERT INTO points (user_id, purchase_id, reason, points) VALUES (?, ?, 'verified_typed', 1), (?, ?, 'first_of_week', 3)").run(id, v, id, v);
   add('pending', 1); add('pending', 30); // the old one can no longer be confirmed
   const p = await (await ctx.get('/api/points', ana)).json();
-  assert.deepStrictEqual([p.total, p.this_month >= 0, p.last_90_days, p.pending, p.pending_days], [4, true, 4, 1, 7]);
-  assert.deepStrictEqual(p.by_reason.map((x) => [x.reason, x.points]), [['first_of_week', 3], ['verified_typed', 1]]);
+  // confirmed 4; participation: the two recent prices (+1 each), not the one dated 30 days back
+  assert.deepStrictEqual([p.total, p.confirmed_total, p.saved_total, p.last_90_days, p.pending, p.pending_days], [6, 4, 2, 4, 1, 7]);
+  assert.deepStrictEqual(p.by_reason.map((x) => [x.reason, x.points]), [['first_of_week', 3], ['saved', 2], ['verified_typed', 1]]);
   assert.deepStrictEqual(p.recent.map((x) => [x.name, x.store, x.points, x.reasons.sort()]), [['Leite', 'Lidl Infias', 4, ['first_of_week', 'verified_typed']]]);
   const { BASE, FIRST_OF_WEEK } = require('../src/points');
   const { MISSION_POINTS } = require('../src/missions');
-  assert.deepStrictEqual(p.rules, { typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS });
-  assert.strictEqual(p.standing.points, 4);
+  assert.deepStrictEqual(p.rules, { saved: 1, saved_daily_cap: 10, typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS });
+  assert.strictEqual(p.standing.points, 4, 'Contribuidor de topo counts confirmed points only');
   assert.strictEqual(p.level, 'member');
+});
+
+test('participation: +1 for each price saved, at once; once per product, store and day; recent dates; 10 a day; gone if deleted or flagged', async (t) => {
+  const ctx = await startApp(t, { publicMode: true });
+  const { db } = ctx;
+  const { savedPoints } = require('../src/points');
+  const me = await login(ctx, 'esforco@example.com');
+  const { id } = await (await ctx.get('/api/me', me)).json();
+  db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('e1', 'Lidl', 'Lidl', 41.5, -8.4), ('e2', 'Aldi', 'Aldi', 41.5, -8.4)").run();
+  for (let i = 0; i < 14; i++) db.prepare('INSERT INTO products (ean, name) VALUES (?, ?)').run(`50000000000${String(i).padStart(2, '0')}`, `P${i}`);
+  let n = 0;
+  const save = async (ean, store = 'e1', d = day(0), cents = 100) => (await ctx.post('/api/purchase', { client_id: `ef-${++n}-xxxxxxxxxx`, ean, store_id: store, price_cents: cents, day: d }, me)).json();
+
+  assert.strictEqual((await save('5000000000000')).points, 1, 'saving earns +1 at once');
+  assert.strictEqual((await save('5000000000000')).points, 0, 'same product, store and day: once');
+  assert.strictEqual((await save('5000000000000', 'e2')).points, 1, 'another store counts');
+  assert.strictEqual((await save('5000000000001', 'e1', day(20))).points, 0, 'a price from 20 days ago earns nothing');
+  for (let i = 2; i < 14; i++) await save(`50000000000${String(i).padStart(2, '0')}`);
+  assert.strictEqual(savedPoints(db, id), 10, 'at most 10 a day');
+
+  const first = db.prepare('SELECT id FROM purchases WHERE user_id = ? ORDER BY id LIMIT 1').pluck().get(id);
+  await ctx.call('DELETE', `/api/purchase/${first}`, me);
+  db.prepare("UPDATE purchases SET status = 'flagged' WHERE user_id = ? AND store_id = 'e2'").run(id);
+  assert.strictEqual(savedPoints(db, id), 10, 'deleted and flagged lose their point; the next ones under the cap take their place');
+  assert.strictEqual(db.prepare('SELECT COUNT(*) FROM points WHERE user_id = ?').pluck().get(id), 0, 'nothing written to the ledger');
+  const { topStanding } = require('../src/access');
+  assert.strictEqual(topStanding(db, id).points, 0, 'Contribuidor de topo ignores participation points');
+  const { ranking } = require('../src/top-contributor');
+  assert.deepStrictEqual(ranking(db, new Date().toISOString().slice(0, 7)), [], 'so does the prize of the month');
 });
