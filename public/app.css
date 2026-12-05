@@ -251,3 +251,15 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px s
 /* basket: recurring spend */
 .basket .spend { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; margin: 10px 0 4px; border-radius: 12px; background: var(--bg); }
 .basket .spend strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+
+/* full statistics (Contribuidores de topo) */
+.stats-page .good { color: var(--brand); font-weight: 600; }
+.stats-page .bad { color: var(--danger, #b3261e); font-weight: 600; }
+.stats-page .best-mark { display: inline-block; font-size: .7rem; font-weight: 600; color: var(--brand-fg); background: var(--brand); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
+.stats-page .rows li { gap: 10px; }
+.stats-page .diff { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trend-line { display: block; width: 100%; height: auto; margin: 6px 0; }
+.trend-line polyline { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; }
+.trend-line .base { stroke: var(--line); stroke-dasharray: 3 3; }
+.top-card .progress { height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; margin: 8px 0 4px; }
+.top-card .progress i { display: block; height: 100%; background: var(--brand); }
