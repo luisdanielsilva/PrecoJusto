@@ -29,7 +29,7 @@ header {
 header h1 { font-size: 1.35rem; margin: 0; }
 header #who { color: var(--muted); font-size: .9rem; }
 #offline { margin: 0 16px 8px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-fg); font-size: .9rem; }
-main { flex: 1; padding: 0 16px 16px; }
+main { flex: 1; padding: 0 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 12px; }
 .card h2 { font-size: 1.1rem; margin: 0 0 6px; }
 .muted { color: var(--muted); }
@@ -48,7 +48,6 @@ nav a {
 }
 nav a svg { width: 26px; height: 26px; }
 nav a.active { color: var(--brand); font-weight: 600; }
-footer { text-align: center; color: var(--muted); font-size: .75rem; padding: 8px 0 calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); }
 dialog { border: 0; border-radius: 16px; padding: 20px; width: min(92vw, 380px); background: var(--card); color: var(--fg); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog .names { display: grid; gap: 10px; margin-top: 12px; }
@@ -225,7 +224,8 @@ input[type=checkbox][role=switch]:checked::after { left: 23px; }
 input[type=checkbox][role=switch]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .problems { list-style: none; padding: 0; margin: 4px 0 8px; color: var(--danger); }
 .ok { color: var(--brand); margin: 4px 0 8px; }
-footer a { color: inherit; }
+/* Sobre (in Definições): version, privacy, terms, where the data comes from */
+.about { text-align: center; }
 .email-login { display: grid; gap: 8px; } .login-msg { margin: 0; min-height: 1.2em; }
 #who:empty::after { content: none; }
 .alias-form { display: grid; gap: 8px; } .alias-msg { margin: 0; min-height: 1.2em; }

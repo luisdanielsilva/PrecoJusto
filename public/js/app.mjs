@@ -155,7 +155,7 @@ export async function start() {
   addEventListener('offline', () => setOnline(false));
   setOnline(navigator.onLine);
   addEventListener('hashchange', render);
-  fetch('health').then((r) => r.json()).then((h) => { $('#version').textContent = `v${h.version}`; }).catch(() => setOnline(false));
+  fetch('health').then((r) => r.json()).then((h) => { state.version = h.version; }).catch(() => setOnline(false));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   // Which store you're in: a fresh position on opening the app and on coming back to it, so the store from home or
   // from the last shop is never assumed (here.mjs). Never asks for the location by itself.

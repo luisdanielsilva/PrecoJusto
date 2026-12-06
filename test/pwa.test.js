@@ -43,7 +43,7 @@ test('pt-PT formatting helpers', async () => {
   assert.strictEqual(todayLisbon(new Date('2026-12-31T23:30:00Z')), '2026-12-31'); // winter, UTC+0
 });
 
-test('privacy and terms pages are served in pt-PT, linked from every screen footer, with the data credits', async (t) => {
+test('privacy and terms pages are served in pt-PT, linked from Definições (Sobre), with the data credits', async (t) => {
   const { get } = await startApp(t);
   for (const page of ['privacidade.html', 'termos.html']) {
     const html = await (await get(`/${page}`)).text();
@@ -51,8 +51,10 @@ test('privacy and terms pages are served in pt-PT, linked from every screen foot
     assert.match(html, /OpenStreetMap/);
   }
   const shell = await (await get('/')).text();
-  assert.match(shell, /href="privacidade\.html"/);
-  assert.match(shell, /contribuidores do OpenStreetMap/);
+  assert.doesNotMatch(shell, /<footer>/, 'no footer under the app screens (owner, 2026-12-06)');
+  const settings = await (await get('/js/views/settings.mjs')).text();
+  assert.match(settings, /href="privacidade\.html"/);
+  assert.match(settings, /contribuidores do OpenStreetMap/);
   assert.match(await (await get('/privacidade.html')).text(), /Nunca sai do telemóvel/);
 });
 

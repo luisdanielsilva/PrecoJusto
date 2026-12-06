@@ -1,5 +1,5 @@
 import { api, ApiError } from '../api.mjs';
-import { toast } from '../app.mjs';
+import { state, toast } from '../app.mjs';
 import { esc } from './product.mjs';
 
 const b64ToBytes = (b64) => {
@@ -86,7 +86,11 @@ export async function settingsView(el) {
       <p class="muted small">Apagar a conta remove o teu email, a alcunha, as definições e o teu histórico. Os preços que já partilhaste ficam, sem ligação a ti. Não dá para desfazer.</p>
       <input name="confirm" autocomplete="off" placeholder="Escreve APAGAR">
       <button type="submit" class="danger">Apagar a minha conta</button>
-    </form>`;
+    </form>
+    <h3 class="section">Sobre</h3>
+    <p class="muted small about">Preços <span class="app-version">${state.version ? `v${esc(state.version)}` : ''}</span> · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos</a><br>
+      Dados: Open Food Facts · Open Prices · © contribuidores do OpenStreetMap</p>`;
+  if (!state.version) fetch('health').then((r) => r.json()).then((h) => { state.version = h.version; const v = card.querySelector('.app-version'); if (v) v.textContent = `v${h.version}`; }).catch(() => {});
   card.querySelector('.delete-account').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
