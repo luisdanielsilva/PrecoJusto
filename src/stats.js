@@ -143,4 +143,28 @@ function stale(db, { now = Date.now(), days = 14, limit = 10 } = {}) {
     ORDER BY buyers DESC, last_verified LIMIT ?`).all(dayAgo(now, days), limit);
 }
 
-module.exports = { productStats, storeIndex, categoryIndex, movers, trend, stale, priceIndex, STORE_MIN_PRICES, STORE_MIN_PEOPLE };
+// The basket of each city: the products most people there buy again and again (2+ times in 90 days, at that city's
+// shops), with the usual verified price (median, 30 days) when there is one. A product shows only when at least
+// CITY_MIN_PEOPLE people buy it that way: never one person's shopping.
+const CITY_MIN_PEOPLE = 2;
+function cityBaskets(db, { now = Date.now(), days = 90, limit = 20, minTimes = 2 } = {}) {
+  const since = dayAgo(now, days);
+  const rows = db.prepare(`
+    WITH repeat AS (
+      SELECT COALESCE(s.city, ?) AS city, p.ean, p.user_id FROM purchases p JOIN stores s ON s.id = p.store_id
+      WHERE p.deleted_at IS NULL AND p.day > ? GROUP BY city, p.ean, p.user_id HAVING COUNT(*) >= ?)
+    SELECT r.city, r.ean, pr.name, pr.quantity, COUNT(*) AS people FROM repeat r JOIN products pr ON pr.ean = r.ean
+    GROUP BY r.city, r.ean HAVING people >= ? ORDER BY r.city, people DESC, pr.name`).all(DEFAULT_CITY, since, minTimes, CITY_MIN_PEOPLE);
+  const verified = verifiedRows(db, { since: dayAgo(now, 30) });
+  const byCity = groupBy(rows, (r) => r.city);
+  return [...byCity].map(([city, items]) => {
+    const top = items.slice(0, limit).map((i) => {
+      const prices = verified.filter((v) => v.ean === i.ean && v.city === city).map((v) => v.price_cents);
+      return { ean: i.ean, name: i.name, quantity: i.quantity, people: i.people, median_cents: prices.length ? median(prices) : null };
+    });
+    const priced = top.filter((i) => i.median_cents != null);
+    return { city, items: top, priced: priced.length, total_cents: priced.reduce((s, i) => s + i.median_cents, 0) };
+  }).sort((a, b) => (a.city === DEFAULT_CITY ? -1 : b.city === DEFAULT_CITY ? 1 : a.city.localeCompare(b.city, 'pt')));
+}
+
+module.exports = { cityBaskets, CITY_MIN_PEOPLE, productStats, storeIndex, categoryIndex, movers, trend, stale, priceIndex, STORE_MIN_PRICES, STORE_MIN_PEOPLE };

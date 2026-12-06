@@ -180,3 +180,28 @@ test('participation: +1 for each price saved, at once; once per product, store a
   const { ranking } = require('../src/top-contributor');
   assert.deepStrictEqual(ranking(db, new Date().toISOString().slice(0, 7)), [], 'so does the prize of the month');
 });
+
+test('city basket: what most people buy again and again in each city; one person alone never shows', async (t) => {
+  const { startApp } = require('./helpers');
+  const { cityBaskets } = require('../src/stats');
+  const { db } = await startApp(t);
+  db.prepare("INSERT INTO users (id, name) VALUES (91, 'a'), (92, 'b'), (93, 'c')").run();
+  db.prepare("INSERT INTO stores (id, chain, name, city, lat, lon) VALUES ('cb', 'Lidl', 'Lidl', 'Braga', 41.5, -8.4), ('cg', 'Lidl', 'Lidl G', 'Guimarães', 41.4, -8.3)").run();
+  db.prepare("INSERT INTO products (ean, name) VALUES ('7000000000001', 'Leite'), ('7000000000002', 'Pão'), ('7000000000003', 'Café')").run();
+  let n = 0;
+  const buy = (u, ean, store, cents = 100, status = 'pending', day = new Date().toISOString().slice(0, 10)) =>
+    db.prepare('INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, status) VALUES (?, ?, ?, ?, ?, ?, ?)').run(`cb-${++n}-xxxxxxxx`, u, ean, store, cents, day, status);
+  for (const u of [91, 92, 93]) { buy(u, '7000000000001', 'cb', 95, 'verified'); buy(u, '7000000000001', 'cb', 99, 'verified'); }   // Leite: 3 people
+  for (const u of [91, 92]) { buy(u, '7000000000002', 'cb'); buy(u, '7000000000002', 'cb'); }                                     // Pão: 2 people
+  buy(91, '7000000000003', 'cb'); buy(91, '7000000000003', 'cb');                                                                    // Café: one person only
+  buy(92, '7000000000003', 'cb');                                                                                                     // ... and someone once
+  for (const u of [91, 92]) { buy(u, '7000000000003', 'cg'); buy(u, '7000000000003', 'cg'); }                                     // Café in Guimarães
+  const r = cityBaskets(db);
+  assert.deepStrictEqual(r.map((c) => [c.city, c.items.map((i) => [i.name, i.people])]), [
+    ['Braga', [['Leite', 3], ['Pão', 2]]],
+    ['Guimarães', [['Café', 2]]],
+  ]);
+  assert.strictEqual(r[0].items[0].median_cents, 97);
+  assert.strictEqual(r[0].items[1].median_cents, null, 'no verified price');
+  assert.strictEqual(r[0].total_cents, 97);
+});

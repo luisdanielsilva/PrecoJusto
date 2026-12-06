@@ -46,6 +46,14 @@ export async function statsView(el) {
     <h2>Estatísticas</h2>
     <p class="muted small">Só preços verificados da comunidade. Uma loja só aparece com ${t.store_min_prices} preços ou mais de ${t.store_min_people} pessoas ou mais.</p>
 
+    <h3 class="section">Cabaz de cada cidade</h3>
+    ${s.city_baskets.length ? s.city_baskets.map((c) => `
+      <p class="small"><strong>${esc(c.city)}</strong> <span class="muted">· ${c.items.length} ${c.items.length === 1 ? 'produto' : 'produtos'}${c.priced ? ` · ${formatPrice(c.total_cents)} ao preço habitual (${c.priced} com preço)` : ''}</span></p>
+      <ol class="rows city-basket">${c.items.map((i) => `<li><a class="what" href="#/p/${encodeURIComponent(i.ean)}"><strong>${esc(i.name || i.ean)}</strong>${i.quantity ? ` <span class="muted">${esc(i.quantity)}</span>` : ''}<br>
+        <span class="muted small">${i.people} pessoas compram com frequência</span></a><strong>${i.median_cents != null ? formatPrice(i.median_cents) : '<span class="muted small">sem preço</span>'}</strong></li>`).join('')}</ol>`).join('')
+      + '<p class="muted small">Os produtos que mais pessoas compram 2 vezes ou mais em 90 dias nas lojas de cada cidade. Preço habitual: a mediana dos preços verificados dos últimos 30 dias.</p>'
+      : none(`Ainda não há produtos comprados com frequência por ${s.city_min_people} pessoas ou mais.`)}
+
     <h3 class="section">Lojas mais baratas · últimos 30 dias</h3>
     ${s.stores.length ? indexRows(s.stores, storeLabel) + '<p class="muted small">Diferença face ao preço habitual (a mediana) de cada produto em todas as lojas: − é mais barato.</p>' : none('Ainda não há lojas com preços suficientes para comparar.')}
 
