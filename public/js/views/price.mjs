@@ -1,13 +1,14 @@
 import { api } from '../api.mjs';
 import { go, toast, state, refreshPoints } from '../app.mjs';
 import { parsePrice } from '../money.mjs';
-import { formatPrice, todayLisbon } from '../format.mjs';
+import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
 import { esc } from './product.mjs';
 import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
 import { prefillFor } from '../prefill.mjs';
 import { capturePhoto, uploadPhoto } from '../photo-capture.mjs';
 import { readPosition, locationBlocked, forgetRefusal, locationExplained, markExplained } from '../geo.mjs';
+import { parseQuantity, unitPrice, formatUnitPrice, compareToHistory } from '../unit-price.mjs';
 import { loadHere, saveHere, decideStore, chooseHere, PRECISE_M, NEAR_M } from '../here.mjs';
 
 export function newClientId() {
@@ -32,6 +33,7 @@ export async function priceView(el, ean) {
       <input id="price" inputmode="decimal" autocomplete="off" placeholder="ex.: 1,05" enterkeyhint="done">
       <p class="prefill-note" hidden></p>
       <p class="preview muted" aria-live="polite"></p>
+      <p class="compare" aria-live="polite" hidden></p>
       <button type="button" class="secondary take-photo">📷 Fotografar a etiqueta (opcional)</button>
       <div class="photo-slot"></div>
       <label for="day">Data</label>
@@ -49,8 +51,14 @@ export async function priceView(el, ean) {
   const msg = form.querySelector('.form-msg');
   const showError = (t) => { msg.hidden = false; msg.textContent = t; };
 
+  // The size (for the price per kg / litre / unit) and your earlier prices of this product (cheapest? dearest?).
+  let size = null;
+  let mine = [];
   const productReady = api(`product/${encodeURIComponent(ean)}`).then((data) => {
     form.querySelector('.product-name').textContent = data.product.name || 'Produto sem nome';
+    size = parseQuantity(data.product.quantity, data.product.name);
+    mine = (data.purchases || []).filter((x) => state.user && x.user_id === state.user.id);
+    form.querySelector('#price').dispatchEvent(new Event('input'));
     return data;
   }).catch(() => { form.querySelector('.product-name').textContent = 'Produto'; return null; });
 
@@ -179,10 +187,27 @@ export async function priceView(el, ean) {
     form.querySelector('#day').value = fix.day;
   }
   const preview = form.querySelector('.preview');
+  const compare = form.querySelector('.compare');
+  const where = (x) => `${formatPrice(x.price_cents)} · ${esc(x.store_name)} · ${formatDay(x.day)}`;
   priceInput.addEventListener('input', () => {
     const p = parsePrice(priceInput.value);
-    preview.textContent = priceInput.value.trim() ? (p.ok ? `Vai ser guardado: ${formatPrice(p.cents)}` : p.message) : '';
-    preview.classList.toggle('error', !!priceInput.value.trim() && !p.ok);
+    const typed = !!priceInput.value.trim();
+    const u = p.ok ? unitPrice(p.cents, size) : null;
+    preview.textContent = typed ? (p.ok ? `Vai ser guardado: ${formatPrice(p.cents)}${u ? ` · ${formatUnitPrice(u)}` : ''}` : p.message) : '';
+    preview.classList.toggle('error', typed && !p.ok);
+    // Against what you paid before for this product.
+    const c = typed && p.ok ? compareToHistory(p.cents, mine) : null;
+    const text = !c || c.status === 'first' ? '' : {
+      lowest: `▼ O <strong>mais barato</strong> que já pagaste. Antes: ${where(c.lowest)}.`,
+      same_lowest: `= Igual ao mais barato que já pagaste (${where(c.lowest)}).`,
+      same: `= Igual ao que já pagaste (${where(c.lowest)}).`,
+      between: `Já pagaste menos: ${where(c.lowest)}.`,
+      same_highest: `= Igual ao mais caro que já pagaste. Já pagaste menos: ${where(c.lowest)}.`,
+      highest: `▲ O <strong>mais caro</strong> que já pagaste. Já pagaste ${where(c.lowest)}.`,
+    }[c.status];
+    compare.hidden = !text;
+    compare.innerHTML = text;
+    compare.className = `compare flag ${c && /lowest|^same$/.test(c.status) ? 'good' : c && /highest/.test(c.status) ? 'bad' : ''}`;
   });
 
   form.addEventListener('submit', async (e) => {

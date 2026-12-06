@@ -162,6 +162,7 @@ h3.section { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 4px; }
 .stat { background: var(--bg); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat > span { font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat > span.when { white-space: normal; overflow-wrap: anywhere; } /* store and date: wrap, don't cut */
 .stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .trend-row { width: 100%; text-align: right; font-size: .85rem; }
 .trend-up { color: var(--danger); } .trend-down { color: var(--brand); } .trend-same { color: var(--muted); }
@@ -263,7 +264,7 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px s
 /* full statistics (Contribuidores de topo) */
 .stats-page .good { color: var(--brand); font-weight: 600; }
 .stats-page .bad { color: var(--danger, #b3261e); font-weight: 600; }
-.stats-page .best-mark { display: inline-block; font-size: .7rem; font-weight: 600; color: var(--brand-fg); background: var(--brand); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
+.stats-page .best-mark, .per-unit .best-mark { display: inline-block; font-size: .7rem; font-weight: 600; color: var(--brand-fg); background: var(--brand); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
 .stats-page .rows li { gap: 10px; }
 .stats-page .diff { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .trend-line { display: block; width: 100%; height: auto; margin: 6px 0; }
@@ -279,3 +280,12 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px s
 .pending-note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 10px 12px; font-size: .9rem; }
 .points-page .plus { color: var(--brand); }
 .points-page .rules li span { padding-right: 8px; }
+
+/* price per kg / litre / unit, and "cheapest / dearest you've paid" */
+.unit { display: block; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.unit-head { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.price-cell { text-align: right; }
+.flag { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgb(127 127 127 / .1); font-size: .92rem; }
+.flag.good { background: rgb(46 160 90 / .13); }
+.flag.bad { background: rgb(210 60 50 / .12); }
+.per-unit li.self { font-weight: 600; }
