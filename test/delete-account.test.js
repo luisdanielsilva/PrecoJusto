@@ -43,3 +43,11 @@ test('a second deletion reuses the anonymous placeholder; the placeholder itself
   assert.strictEqual(db.prepare("SELECT COUNT(*) FROM users WHERE name = 'Anónimo'").pluck().get(), 1);
   assert.throws(() => deleteAccount(db, -1));
 });
+
+test('someone who took a package photo can still delete their account; the photo stays, unlinked', async (t) => {
+  const { deleteAccount } = require('../src/delete-account');
+  const { db } = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
+  db.prepare("INSERT INTO products (ean, photo_path, photo_by) VALUES ('8411135670198', 'x.jpg', 1)").run();
+  assert.strictEqual(deleteAccount(db, 1).deleted, true);
+  assert.deepStrictEqual(db.prepare("SELECT photo_path, photo_by FROM products WHERE ean = '8411135670198'").get(), { photo_path: 'x.jpg', photo_by: null });
+});

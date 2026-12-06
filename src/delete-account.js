@@ -1,4 +1,5 @@
-// Deleting an account: email, alias, sessions, settings, basket, email history and photos go.
+// Deleting an account: email, alias, sessions, settings, basket, email history and photos go (package photos of
+// products stay, unlinked).
 // Prices already shared stay in the pool, moved to an anonymous placeholder user, with nothing linking them to the person.
 const ANON_NAME = 'Anónimo';
 
@@ -25,6 +26,8 @@ function deleteAccount(db, userId) {
   db.transaction(() => {
     const anon = anonUserId(db);
     if (u.email) db.prepare('DELETE FROM login_tokens WHERE email = ?').run(u.email);
+    // Package photos show the product, not the person: they stay, with nothing linking them to who took them.
+    removed.product_photos_unlinked = db.prepare('UPDATE products SET photo_by = NULL WHERE photo_by = ?').run(userId).changes;
     for (const t of userTables(db)) {
       if (KEEP_ANONYMISED.has(t)) {
         removed[t] = db.prepare(`UPDATE "${t}" SET user_id = ? WHERE user_id = ?`).run(anon, userId).changes;
