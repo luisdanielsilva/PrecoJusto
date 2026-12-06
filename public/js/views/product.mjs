@@ -1,9 +1,10 @@
 import { api, ApiError } from '../api.mjs';
-import { go, state } from '../app.mjs';
+import { go, state, toast } from '../app.mjs';
 import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
 import { paidStats, trend } from '../stats.mjs';
 import { chartModel, renderChart } from '../chart.mjs';
 import { productStatsBlock } from './stats.mjs';
+import { capturePhoto, uploadProductPhoto } from '../photo-capture.mjs';
 import { parseQuantity, unitPrice, formatUnitPrice, compareToHistory } from '../unit-price.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -155,6 +156,7 @@ export async function productView(el, ean) {
       </div>
       <p class="muted ean">Código ${esc(ean)}${p.name ? ' · <button type="button" class="link fix-name">corrigir nome</button>' : ''}</p>
       ${offline ? '<p class="muted">Sem rede: os detalhes aparecem quando houver ligação.</p>' : ''}
+      <div class="photo-ask"></div>
       <div class="name-slot"></div>
       <button type="button" class="save-price">Guardar preço</button>
       <a class="share-deal small" href="#/promocao/${encodeURIComponent(ean)}">Viste uma promoção? Partilha-a</a>
@@ -210,6 +212,38 @@ export async function productView(el, ean) {
     }
     const fix = card.querySelector('.fix-name');
     if (fix) fix.addEventListener('click', () => showForm());
+    askPhoto();
+  };
+  // A new product, without a picture and unknown to Open Food Facts: offer to photograph the package. Once per
+  // product on this phone ("Agora não" is remembered).
+  const NO_KEY = `pj_no_photo_${ean}`;
+  const askPhoto = () => {
+    const box = card.querySelector('.photo-ask');
+    const p = product || {};
+    if (!box || offline || p.image_url || p.photo || p.off_status !== 'not_found') return;
+    try { if (localStorage.getItem(NO_KEY)) return; } catch { /* private mode */ }
+    box.innerHTML = `<div class="card-inset photo-offer">
+      <p><strong>Produto novo na base de dados.</strong> Queres tirar uma foto da embalagem?<br>
+      <span class="muted small">Ajuda todos a reconhecê-lo. Pode vir a ser partilhada com o Open Food Facts, a base de dados aberta de produtos.</span></p>
+      <div class="row-buttons"><button type="button" class="take">📷 Tirar foto</button><button type="button" class="secondary later">Agora não</button></div>
+      <div class="shot"></div></div>`;
+    box.querySelector('.later').addEventListener('click', () => { try { localStorage.setItem(NO_KEY, '1'); } catch { /* private mode */ } box.innerHTML = ''; });
+    box.querySelector('.take').addEventListener('click', async () => {
+      box.querySelector('.row-buttons').hidden = true;
+      const shot = box.querySelector('.shot');
+      let blob;
+      try { blob = await capturePhoto(shot, { ready: () => 'A enviar a foto…' }); } catch { shot.innerHTML = '<p class="error small">Não foi possível abrir a câmara.</p>'; return; }
+      if (!blob) { box.querySelector('.row-buttons').hidden = false; return; }
+      try {
+        product = await uploadProductPhoto(ean, blob);
+        toast('Foto guardada. Obrigado!');
+        draw();
+        if (!product.name) showForm();
+      } catch (err) {
+        shot.innerHTML = `<p class="error small">${esc(err.message)}</p>`;
+        box.querySelector('.row-buttons').hidden = false;
+      }
+    });
   };
   const showForm = () => {
     const slot = card.querySelector('.name-slot');
@@ -221,7 +255,7 @@ export async function productView(el, ean) {
   // Unknown name: either Open Food Facts said "not found", or its lookup is still running (ask again a few times).
   let timer = null;
   let tries = 0;
-  const lookupDone = () => { if (product && !product.name) showForm(); };
+  const lookupDone = () => { askPhoto(); if (product && !product.name) showForm(); };
   const poll = async () => {
     tries += 1;
     try {

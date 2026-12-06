@@ -2,6 +2,16 @@
 const express = require('express');
 const { normalise } = require('../barcode');
 const { needsLookup } = require('../off');
+const path = require('node:path');
+const { savePhoto, PHOTO_DIR, MAX_BYTES } = require('../photos');
+
+// What the phone gets about a product: our own package photo shows where Open Food Facts has none, and who took it
+// is never sent.
+function productJson(p) {
+  if (!p) return p;
+  const { photo_path: photoPath, photo_by: _by, ...rest } = p;
+  return { ...rest, photo: Boolean(photoPath), image_url: rest.image_url || (photoPath ? `api/product/${encodeURIComponent(p.ean)}/photo` : null) };
+}
 
 function productRoutes(db, events, { matcherEnabled = false, publicMode = false } = {}) {
   const r = express.Router();
@@ -17,7 +27,7 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     const product = byEan.get(v.ean);
     if (created) events.emit('product:created', product);
     if (needsLookup(product)) events.emit('product:lookup', v.ean);
-    res.status(created ? 201 : 200).json({ created, format: v.format, product });
+    res.status(created ? 201 : 200).json({ created, format: v.format, product: productJson(product) });
   });
 
   // Name a product Open Food Facts doesn't know (or correct a name). Either user can do it.
@@ -31,7 +41,7 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     db.prepare(`UPDATE products SET name = ?, name_source = 'user',
       brand = COALESCE(?, brand), quantity = COALESCE(?, quantity) WHERE ean = ?`)
       .run(name, text(req.body.brand, 60), text(req.body.quantity, 30), req.params.ean);
-    res.json({ product: byEan.get(req.params.ean) });
+    res.json({ product: productJson(byEan.get(req.params.ean)) });
   });
 
   // "Produto errado?": undo a match, delete that chain's online prices for it, remember the product as wrong.
@@ -74,9 +84,31 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     // public mode (database right). The Part 1 household keeps them. ONLINE_PRICES_PUBLIC=1 lifts this.
     const hideOnline = publicMode && req.user.via === 'session' && process.env.ONLINE_PRICES_PUBLIC !== '1';
     if (hideOnline) {
-      return res.json({ product, purchases, links: links.map(({ latest, ...l }) => ({ ...l, latest: null, url: null })), online: [], matcher_enabled: matcherEnabled, online_hidden: true });
+      return res.json({ product: productJson(product), purchases, links: links.map(({ latest, ...l }) => ({ ...l, latest: null, url: null })), online: [], matcher_enabled: matcherEnabled, online_hidden: true });
     }
-    res.json({ product, purchases, links, online, matcher_enabled: matcherEnabled });
+    res.json({ product: productJson(product), purchases, links, online, matcher_enabled: matcherEnabled });
+  });
+
+  // A photo of the package (in-app camera, JPEG; metadata stripped). Only for a product with no picture yet; the person
+  // who took it can replace it.
+  r.post('/product/:ean/photo', express.raw({ type: ['image/jpeg'], limit: MAX_BYTES }), (req, res) => {
+    const product = byEan.get(req.params.ean);
+    if (!product) return res.status(404).json({ error: 'not_found' });
+    if (product.image_url) return res.status(409).json({ error: 'has_photo', message: 'Este produto já tem foto.' });
+    if (product.photo_path && product.photo_by !== req.user.id) return res.status(409).json({ error: 'has_photo', message: 'Este produto já tem foto.' });
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'no_photo', message: 'Falta a foto.' });
+    const dir = path.join(req.app.locals.photoDir || PHOTO_DIR, 'products');
+    const saved = savePhoto(req.body, { dir });
+    if (!saved.ok) return res.status(400).json({ error: 'bad_photo', message: saved.message });
+    if (product.photo_path) { try { require('node:fs').unlinkSync(path.join(dir, path.basename(product.photo_path))); } catch { /* already gone */ } }
+    db.prepare("UPDATE products SET photo_path = ?, photo_by = ?, photo_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE ean = ?").run(saved.file, req.user.id, product.ean);
+    res.status(201).json({ product: productJson(byEan.get(product.ean)) });
+  });
+  r.get('/product/:ean/photo', (req, res) => {
+    const product = byEan.get(req.params.ean);
+    if (!product || !product.photo_path) return res.status(404).json({ error: 'not_found' });
+    res.set('Cache-Control', 'private, max-age=86400').type('image/jpeg')
+      .sendFile(path.join(req.app.locals.photoDir || PHOTO_DIR, 'products', path.basename(product.photo_path)));
   });
 
   // Products like this one that YOU bought (same Open Food Facts group, or the same brand when there's no group),
