@@ -310,3 +310,5 @@ ol.basket-items { padding-left: 0; list-style: none; }
 .scan .read-receipt { text-align: center; }
 .receipt-hint { text-align: center; margin: 0; }
 .chain-prices { color: var(--fg); }
+.scan a.btn, .label-scan a.btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.label-note { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: rgb(46 160 90 / .13); font-size: .92rem; }

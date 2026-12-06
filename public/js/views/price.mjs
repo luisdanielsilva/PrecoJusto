@@ -7,6 +7,7 @@ import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
 import { prefillFor } from '../prefill.mjs';
 import { capturePhoto, uploadPhoto } from '../photo-capture.mjs';
+import { takeLabel } from './label.mjs';
 import { readPosition, locationBlocked, forgetRefusal, locationExplained, markExplained } from '../geo.mjs';
 import { parseQuantity, unitPrice, formatUnitPrice, compareToHistory } from '../unit-price.mjs';
 import { loadHere, saveHere, decideStore, chooseHere, PRECISE_M, NEAR_M } from '../here.mjs';
@@ -175,6 +176,18 @@ export async function priceView(el, ean) {
   }).catch(() => {});
 
   let photo = null;
+  // Came from "Fotografar etiqueta": that photo is this price's label photo, and the price read from it is filled in.
+  const label = takeLabel(ean);
+  if (label) {
+    photo = label.blob;
+    form.querySelector('.take-photo').hidden = true;
+    form.querySelector('.photo-slot').innerHTML = '<p class="muted small">🏷️ Foto da etiqueta pronta: é enviada com o preço.</p>';
+    if (label.price_cents && !(fix && fix.ean === ean)) {
+      const input = form.querySelector('#price');
+      input.value = (label.price_cents / 100).toFixed(2).replace('.', ',');
+      input.insertAdjacentHTML('afterend', '<p class="label-note">🏷️ Preço lido da etiqueta: confirma antes de guardar.</p>');
+    }
+  }
   form.querySelector('.take-photo').addEventListener('click', async (e) => {
     e.target.hidden = true;
     try { photo = await capturePhoto(form.querySelector('.photo-slot')); } catch { form.querySelector('.photo-slot').innerHTML = '<p class="error small">Não foi possível abrir a câmara.</p>'; }

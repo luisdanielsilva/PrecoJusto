@@ -53,6 +53,42 @@ async function readLabel(db, id, { client, capUsd = capFromEnv(), dir = PHOTO_DI
   return { ok: true, check, read_cents: read, typed_cents: p.price_cents };
 }
 
+// A shelf-label photo taken INSTEAD of scanning (owner, 2026-12-06): read the barcode digits and the price from it.
+// The photo is read and dropped here (it is kept only if the person then saves the price, as the label photo).
+const ScanSchema = z.object({
+  readable: z.boolean(),
+  ean: z.string().nullable(),
+  price_cents: z.number().int().nullable(),
+});
+const SCAN_INSTRUCTIONS = `This is a photo of a price label on a Portuguese supermarket shelf. Return:
+- ean: the product's barcode number printed on the label (the digits under the barcode, usually 13 or 8 digits), digits only, or null;
+- price_cents: the main selling price in euro cents (e.g. "1,29 €" → 129), or null;
+- readable: false if you can read neither.
+The main selling price is the large price for one unit. Ignore the price per kg/litre, any "antes"/old price, and loyalty-card
+or "leve 2" multi-buy prices unless they are the only price shown. Never guess digits: if unsure of the barcode, null.`;
+
+async function readLabelImage(db, jpeg, { client, capUsd = capFromEnv(), now = new Date() } = {}) {
+  const cap = capMicro(capUsd);
+  if (!(cap > 0) || !client) return { ok: false, reader: 'off' };
+  if (spentThisMonth(db, now) >= cap) return { ok: false, reader: 'cap' };
+  const { zodOutputFormat } = require('@anthropic-ai/sdk/helpers/zod');
+  const response = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 2000,
+    output_config: { effort: 'low', format: zodOutputFormat(ScanSchema) },
+    messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg.toString('base64') } },
+      { type: 'text', text: SCAN_INSTRUCTIONS },
+    ] }],
+  });
+  recordSpend(db, response.usage || {}, now);
+  const r = response.stop_reason === 'refusal' ? null : response.parsed_output;
+  const { normalise } = require('./barcode');
+  const code = r && r.ean ? normalise(r.ean) : null; // a misread digit fails the check digit and is dropped
+  const price = r && Number.isInteger(r.price_cents) && r.price_cents > 0 && r.price_cents <= 50000 ? r.price_cents : null;
+  return { ok: true, reader: 'on', ean: code && code.ok ? code.ean : null, price_cents: price };
+}
+
 // The job: every label photo not read yet (oldest first), within the monthly cap.
 async function readPendingLabels(db, { client, limit = 50, ...opts } = {}) {
   const ids = db.prepare(`SELECT id FROM purchases WHERE proof = 'label_photo' AND photo_path IS NOT NULL AND label_check IS NULL
@@ -67,4 +103,4 @@ async function readPendingLabels(db, { client, limit = 50, ...opts } = {}) {
   return counts;
 }
 
-module.exports = { readLabel, readPendingLabels, labelReadingOn, LabelSchema, INSTRUCTIONS, MODEL };
+module.exports = { readLabel, readPendingLabels, labelReadingOn, LabelSchema, INSTRUCTIONS, MODEL, readLabelImage };

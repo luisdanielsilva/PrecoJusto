@@ -45,3 +45,16 @@ export function cameraErrorMessage(err) {
   if (err && err.name === 'NotFoundError') return 'Não há câmara disponível. Escreve o código à mão.';
   return 'Não foi possível abrir a câmara. Escreve o código à mão.';
 }
+
+// The barcode in a still photo (a shelf label), read on the phone. → the code text, or null.
+export async function decodeImage(blob) {
+  const Z = await loadLib();
+  const hints = new Map();
+  if (Z.DecodeHintType && Z.BarcodeFormat) {
+    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'].map((f) => Z.BarcodeFormat[f]));
+    if (Z.DecodeHintType.TRY_HARDER) hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  }
+  const reader = new Z.BrowserMultiFormatReader(hints);
+  const url = URL.createObjectURL(blob);
+  try { return (await reader.decodeFromImageUrl(url)).getText(); } catch { return null; } finally { URL.revokeObjectURL(url); }
+}
