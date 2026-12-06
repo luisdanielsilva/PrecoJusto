@@ -4,6 +4,7 @@ import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
 import { paidStats, trend } from '../stats.mjs';
 import { chartModel, renderChart } from '../chart.mjs';
 import { productStatsBlock } from './stats.mjs';
+import { parseQuantity, unitPrice, formatUnitPrice, compareToHistory } from '../unit-price.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -42,15 +43,50 @@ function nameForm(product, onSaved) {
   return form;
 }
 
-function statsBlock(purchases) {
+// The price per kg / litre / unit next to a price, when the size says what it is.
+const per = (cents, q) => { const u = unitPrice(cents, q); return u ? formatUnitPrice(u) : ''; };
+
+// Your last price against the ones before it: the cheapest or the dearest you've paid for this product?
+export function historyFlag(mine) {
+  if (mine.length < 2) return '';
+  const [last, ...before] = mine; // newest first
+  const c = compareToHistory(last.price_cents, before);
+  const where = (p) => `${formatPrice(p.price_cents)} · ${esc(p.store_name)} · ${formatDay(p.day)}`;
+  if (c.status === 'lowest') return `<p class="flag good">▼ O último preço é o <strong>mais barato</strong> que já pagaste. Antes, o mais barato: ${where(c.lowest)}.</p>`;
+  if (c.status === 'highest') return `<p class="flag bad">▲ O último preço é o <strong>mais caro</strong> que já pagaste. Já pagaste ${where(c.lowest)}.</p>`;
+  if (c.status === 'same_lowest' || c.status === 'same') return '<p class="flag good">= O último preço é igual ao mais barato que já pagaste.</p>';
+  if (c.status === 'same_highest') return `<p class="flag bad">= O último preço é igual ao mais caro que já pagaste. Já pagaste ${where(c.lowest)}.</p>`;
+  return `<p class="flag">O último preço está entre o mais barato (${where(c.lowest)}) e o mais caro (${formatPrice(c.highest.price_cents)}) que já pagaste.</p>`;
+}
+
+function statsBlock(purchases, q) {
   const s = paidStats(purchases, todayLisbon());
   if (!s) return '';
-  const cell = (label, value, sub) => `<div class="stat"><span class="muted">${label}</span><strong>${value}</strong>${sub ? `<span class="muted">${sub}</span>` : ''}</div>`;
+  const highest = purchases.reduce((m, p) => (p.price_cents > m.price_cents ? p : m), purchases[0]);
+  const cell = (label, cents, day) => `<div class="stat"><span class="muted">${label}</span><strong>${formatPrice(cents)}</strong>${per(cents, q) ? `<span class="unit">${per(cents, q)}</span>` : ''}<span class="muted when">${day}</span></div>`;
   return `<div class="stats">
-    ${cell('Último', formatPrice(s.last.price_cents), formatDay(s.last.day))}
-    ${cell('Mais barato', formatPrice(s.lowest.price_cents), formatDay(s.lowest.day))}
-    ${s.average_12m ? cell('Média 12 meses', formatPrice(s.average_12m), `${s.count_12m} compra${s.count_12m === 1 ? '' : 's'}`) : ''}
+    ${cell('Último', s.last.price_cents, formatDay(s.last.day))}
+    ${purchases.length > 1 ? cell('Mais barato', s.lowest.price_cents, `${esc(s.lowest.store_name)} · ${formatDay(s.lowest.day)}`) : ''}
+    ${purchases.length > 1 && highest.price_cents !== s.lowest.price_cents ? cell('Mais caro', highest.price_cents, `${esc(highest.store_name)} · ${formatDay(highest.day)}`) : ''}
   </div>`;
+}
+
+// Products like this one you bought (same group or brand), by price per kg / litre: is this size or pack a good buy?
+async function similarBlock(box, product, q, mine) {
+  if (!q || !box) return;
+  let r;
+  try { r = await api(`product/${encodeURIComponent(product.ean)}/similar`); } catch { return; }
+  const rows = r.items.map((x) => ({ ...x, u: unitPrice(x.price_cents, parseQuantity(x.quantity, x.name)) }))
+    .filter((x) => x.u && x.u.unit === q.kind);
+  if (!rows.length || !box.isConnected) return;
+  const self = mine[0] && unitPrice(mine[0].price_cents, q);
+  if (self) rows.push({ ean: product.ean, name: product.name, quantity: product.quantity, price_cents: mine[0].price_cents, store_name: mine[0].store_name, u: self, self: true });
+  rows.sort((a, b) => a.u.cents - b.u.cents);
+  const unit = { kg: 'kg', l: 'litro', un: 'unidade' }[q.kind];
+  box.innerHTML = `<h3 class="section">Por ${unit}${r.group ? ` · ${esc(r.group)}` : ''}</h3>
+    <ul class="rows per-unit">${rows.map((x, i) => `<li class="${x.self ? 'self' : ''}"><a class="what" href="#/p/${encodeURIComponent(x.ean)}"><span>${i === 0 ? '<span class="best-mark">mais barato</span> ' : ''}${x.self ? '<strong>Este</strong> · ' : ''}${esc(x.name || 'Produto')}${x.quantity ? ` <span class="muted">${esc(x.quantity)}</span>` : ''}<br>
+      <span class="muted small">${formatPrice(x.price_cents)} · ${esc(x.store_name)}</span></span></a><strong>${formatUnitPrice(x.u)}</strong></li>`).join('')}</ul>
+    <p class="muted small">O teu último preço de cada produto ${r.basis === 'category' ? 'deste grupo' : 'desta marca'}, a dividir pelo tamanho.</p>`;
 }
 
 function trendText(online, chain) {
@@ -102,6 +138,9 @@ export async function productView(el, ean) {
   const draw = () => {
     const p = product || {};
     const name = p.name ? esc(p.name) : 'Produto sem nome';
+    const q = parseQuantity(p.quantity, p.name);
+    const mine = purchases.filter((x) => x.user_id === me); // newest first
+    const lastPer = mine[0] ? per(mine[0].price_cents, q) : '';
     const sub = [p.brand, p.quantity].filter(Boolean).map(esc).join(' · ');
     const fromOff = p.off_status === 'found';
     card.innerHTML = `
@@ -110,6 +149,7 @@ export async function productView(el, ean) {
         <div class="product-text">
           <h2 class="product-name">${name}</h2>
           ${sub ? `<p class="muted sub">${sub}</p>` : ''}
+          ${lastPer ? `<p class="unit-head">${lastPer} <span class="muted small">no último preço</span></p>` : ''}
           ${p.nutriscore ? `<span class="nutri nutri-${esc(p.nutriscore.toLowerCase())}" title="Nutri-Score ${esc(p.nutriscore)}">Nutri-Score <b>${esc(p.nutriscore)}</b></span>` : ''}
         </div>
       </div>
@@ -121,10 +161,13 @@ export async function productView(el, ean) {
       ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp, online)).join('')}</ul>` : ''}
       <div class="community"></div>
       <div class="full-stats"></div>
-      ${statsBlock(purchases)}
+      ${mine.length ? `<h3 class="section">${mine.length === 1 ? 'Já compraste este produto' : `Já compraste este produto ${mine.length} vezes`}</h3>` : ''}
+      ${historyFlag(mine)}
+      ${statsBlock(mine.length ? mine : purchases, q)}
+      <div class="similar"></div>
       <div class="chart"></div>
       ${purchases.length ? `<h3 class="section">${onlyMine ? 'Os meus preços' : 'O que pagámos'}</h3><ul class="rows history">${purchases.map((x) => `
-        <li><span>${formatDay(x.day)} · ${esc(x.store_name)}${onlyMine ? '' : ` · ${esc(x.user_name)}`}</span><strong>${formatPrice(x.price_cents)}</strong></li>`).join('')}</ul>` : ''}
+        <li><span>${formatDay(x.day)} · ${esc(x.store_name)}${onlyMine ? '' : ` · ${esc(x.user_name)}`}</span><span class="price-cell"><strong>${formatPrice(x.price_cents)}</strong>${per(x.price_cents, q) ? `<span class="unit">${per(x.price_cents, q)}</span>` : ''}</span></li>`).join('')}</ul>` : ''}
       ${fromOff ? '<p class="credit muted">Dados: <a href="https://world.openfoodfacts.org/product/' + esc(ean) + '" target="_blank" rel="noopener">Open Food Facts</a></p>' : ''}`;
     // The graph shows as soon as there is one price: yours first, then the community's lines when they arrive.
     const chartEl = card.querySelector('.chart');
@@ -134,6 +177,7 @@ export async function productView(el, ean) {
       if (model) renderChart(chartEl, model);
     };
     drawChart();
+    similarBlock(card.querySelector('.similar'), { ...p, ean }, q, mine);
     // Contribuidores de topo and admins: the full statistics for this product.
     if (state.user && ['top', 'admin', 'household'].includes(state.user.level)) productStatsBlock(card.querySelector('.full-stats'), ean);
     api(`product/${encodeURIComponent(ean)}/community`).then((c) => {

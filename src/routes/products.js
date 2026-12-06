@@ -79,6 +79,25 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     res.json({ product, purchases, links, online, matcher_enabled: matcherEnabled });
   });
 
+  // Products like this one that YOU bought (same Open Food Facts group, or the same brand when there's no group),
+  // with your latest price of each: the phone works out the price per kg / litre to compare packs and sizes.
+  // Only your own purchases, never anyone else's.
+  r.get('/product/:ean/similar', (req, res) => {
+    const product = byEan.get(req.params.ean);
+    if (!product) return res.status(404).json({ error: 'not_found' });
+    const brandKey = (product.brand || '').trim().toLowerCase().split(/\s+/)[0] || null;
+    if (!product.category_group && !brandKey) return res.json({ basis: null, items: [] });
+    const items = db.prepare(`
+      SELECT pr.ean, pr.name, pr.brand, pr.quantity, p.price_cents, p.day, s.name AS store_name
+      FROM purchases p JOIN products pr ON pr.ean = p.ean JOIN stores s ON s.id = p.store_id
+      WHERE p.user_id = ? AND p.deleted_at IS NULL AND p.ean <> ?
+        AND (CASE WHEN ? IS NOT NULL THEN pr.category_group = ? ELSE lower(trim(pr.brand)) LIKE ? || '%' END)
+        AND p.id = (SELECT p2.id FROM purchases p2 WHERE p2.ean = p.ean AND p2.user_id = p.user_id AND p2.deleted_at IS NULL
+                    ORDER BY p2.day DESC, p2.created_at DESC, p2.id DESC LIMIT 1)
+      ORDER BY p.day DESC LIMIT 20`).all(req.user.id, product.ean, product.category_group, product.category_group, brandKey);
+    res.json({ basis: product.category_group ? 'category' : 'brand', group: product.category_group || product.brand, items });
+  });
+
   return r;
 }
 
