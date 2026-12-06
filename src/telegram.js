@@ -1,5 +1,6 @@
 // A Telegram message to the owner whenever someone adds a new product (owner, 2026-12-06). Off unless
-// TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It says what the product is, never who added it or where.
+// TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It says what the product is and who added it (their name and alias,
+// as the owner asked: the chat is the owner's own); never their email or where they were.
 // The message waits for the Open Food Facts lookup (up to WAIT_MS), so it can carry the product's name.
 const WAIT_MS = 20000;
 
@@ -23,19 +24,20 @@ async function sendTelegram({ token, chatId }, html, { fetchImpl = fetch, timeou
   return body;
 }
 
-function newProductMessage(p, { appUrl = '', total = null } = {}) {
+function newProductMessage(p, { appUrl = '', total = null, by = null } = {}) {
   const off = p.off_status === 'found' ? 'sim' : p.off_status === 'not_found' ? 'não' : 'ainda sem resposta';
   const what = [p.brand, p.quantity].filter(Boolean).map(esc).join(' · ');
   const link = appUrl ? `\n${esc(appUrl.replace(/\/?$/, '/'))}#/p/${encodeURIComponent(p.ean)}` : '';
   return `🆕 <b>Novo produto no Preços</b>\n${p.name ? `<b>${esc(p.name)}</b>` : '<i>sem nome</i>'}${what ? `\n${what}` : ''}
-Código ${esc(p.ean)} · Open Food Facts: ${off}${total ? `\nÉ o produto n.º ${total}.` : ''}${link}`;
+Código ${esc(p.ean)} · Open Food Facts: ${off}${by ? `\nAdicionado por: ${esc(by)}` : ''}${total ? `\nÉ o produto n.º ${total}.` : ''}${link}`;
 }
 
 // Listen for new products. Each message is sent once the lookup ends or WAIT_MS passes, whichever comes first.
 function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fetch, waitMs = WAIT_MS, appUrl = process.env.APP_URL || '', log = console } = {}) {
   if (!config) return false;
   const waiting = new Map(); // ean → send()
-  events.on('product:created', (product) => {
+  const who = db ? db.prepare("SELECT name, alias FROM users WHERE id = ?") : null;
+  events.on('product:created', (product, meta = {}) => {
     const ean = product.ean;
     let sent = false;
     const send = () => {
@@ -46,7 +48,9 @@ function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fet
       const p = db.prepare('SELECT * FROM products WHERE ean = ?').get(ean);
       if (!p) return;
       const total = db.prepare('SELECT COUNT(*) FROM products').pluck().get();
-      sendTelegram(config, newProductMessage(p, { appUrl, total }), { fetchImpl })
+      const u = meta.userId ? who.get(meta.userId) : null;
+      const by = u ? (u.alias && u.alias !== u.name ? `${u.name} (${u.alias})` : u.name) : null;
+      sendTelegram(config, newProductMessage(p, { appUrl, total, by }), { fetchImpl })
         .catch((err) => log.error(`telegram: ${err.message}`));
     };
     const timer = setTimeout(send, waitMs);

@@ -23,10 +23,11 @@ test('off without both the token and the chat id', () => {
   assert.strictEqual(attachTelegram(new EventEmitter(), null, { config: null }), false);
 });
 
-test('a new product is announced once its Open Food Facts lookup ends, with its name; never who added it', async () => {
+test('a new product is announced once its Open Food Facts lookup ends, with its name and who added it (never their email)', async () => {
   const { db, events, sent } = setup();
+  db.prepare("INSERT INTO users (name, alias, email) VALUES ('Luís', 'Poupador', 'l@example.com')").run();
   db.prepare("INSERT INTO products (ean) VALUES ('5601312002888')").run();
-  events.emit('product:created', { ean: '5601312002888' });
+  events.emit('product:created', { ean: '5601312002888' }, { userId: 1 });
   await tick();
   assert.strictEqual(sent.length, 0, 'waits for the lookup');
   db.prepare("UPDATE products SET name = 'Leite <Meio> Gordo', brand = 'Mimosa', quantity = '1 L', off_status = 'found' WHERE ean = '5601312002888'").run();
@@ -38,6 +39,8 @@ test('a new product is announced once its Open Food Facts lookup ends, with its 
   assert.strictEqual(sent[0].body.chat_id, '42');
   assert.match(sent[0].body.text, /<b>Leite &lt;Meio&gt; Gordo<\/b>\nMimosa · 1 L\nCódigo 5601312002888 · Open Food Facts: sim/);
   assert.match(sent[0].body.text, /https:\/\/example\.org\/precojusto\/#\/p\/5601312002888/);
+  assert.match(sent[0].body.text, /Adicionado por: Luís \(Poupador\)/);
+  assert.doesNotMatch(sent[0].body.text, /example\.com/);
 });
 
 test('no answer from Open Food Facts: sent anyway after the wait', async () => {

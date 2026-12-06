@@ -40,11 +40,10 @@ test('unsubscribe: GET only asks; POST turns off that one email for that one use
 test('emails: turned-off emails are not sent; sent ones carry the unsubscribe link and one-click headers', async (t) => {
   const { db } = await startApp(t, { users: [{ name: 'Ana' }] });
   db.prepare("UPDATE users SET email = 'ana@example.com', tailscale_login = 'a@x'").run();
-  for (const [ean, c, p] of [['1000000000001', 100, 110], ['1000000000002', 200, 190]]) {
+  db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('c1', 'Continente', 'C', 41.5, -8.4)").run();
+  for (const [ean, c] of [['1000000000001', 100], ['1000000000002', 200]]) {
     db.prepare('INSERT INTO products (ean, name) VALUES (?, ?)').run(ean, `P${ean.slice(-1)}`);
-    setBasketItem(db, 1, ean, 'add');
-    db.prepare("INSERT INTO online_prices (ean, chain, day, price_cents, source) VALUES (?, 'Continente', '2026-12-05', ?, 't')").run(ean, c);
-    db.prepare("INSERT INTO online_prices (ean, chain, day, price_cents, source) VALUES (?, 'Pingo Doce', '2026-12-05', ?, 't')").run(ean, p);
+    for (const d of ['2026-11-20', '2026-12-01']) db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, 1, ?, 'c1', ?, ?)").run(`s-${ean}-${d}`, ean, c, d);
   }
   const outbox = [];
   const send = async (m) => { outbox.push(m); return { sent: true }; };

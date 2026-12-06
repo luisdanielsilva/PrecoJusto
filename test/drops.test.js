@@ -1,63 +1,65 @@
+// Price drops on your basket, from your prices and verified community prices (owner, 2026-12-06).
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { startApp } = require('./helpers');
-const { setBasketItem } = require('../src/basket');
 const { findDrops, sendDrops, buildDropEmail } = require('../src/emails/drops');
 
 const day = (base, n) => new Date(new Date(`${base}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
 const T = '2026-12-04';
 
 async function setup(t) {
-  const ctx = await startApp(t, { users: [{ name: 'Ana' }] });
-  ctx.db.prepare("UPDATE users SET email = 'ana@example.com', tailscale_login = 'a@x'").run();
-  for (const [ean, name] of [['1000000000001', 'Leite'], ['1000000000002', 'Azeite'], ['1000000000003', 'Pão']]) {
-    ctx.db.prepare('INSERT INTO products (ean, name) VALUES (?, ?)').run(ean, name);
-    setBasketItem(ctx.db, 1, ean, 'add');
-  }
-  ctx.history = (ean, chain, cents) => { for (let n = 1; n <= 30; n++) ctx.db.prepare("INSERT INTO online_prices (ean, chain, day, price_cents, source) VALUES (?, ?, ?, ?, 'tracker')").run(ean, chain, day(T, -n), cents); };
-  ctx.today = (ean, chain, cents, d = T, promo = 0) => ctx.db.prepare("INSERT OR REPLACE INTO online_prices (ean, chain, day, price_cents, promo, promo_until, source) VALUES (?, ?, ?, ?, ?, ?, 'tracker')").run(ean, chain, d, cents, promo, promo ? day(d, 3) : null);
+  const ctx = await startApp(t, { users: [{ name: 'Ana' }, { name: 'Rui' }] });
+  const { db } = ctx;
+  db.prepare("UPDATE users SET email = 'ana@example.com', tailscale_login = 'a@x' WHERE id = 1").run();
+  db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('c1', 'Continente', 'Continente Nova Arcada', 41.5, -8.4), ('p1', 'Pingo Doce', 'Pingo Doce Nogueira', 41.5, -8.4)").run();
+  for (const [ean, name] of [['1000000000001', 'Leite'], ['1000000000002', 'Azeite'], ['1000000000003', 'Pão']]) db.prepare('INSERT INTO products (ean, name) VALUES (?, ?)').run(ean, name);
+  let n = 0;
+  ctx.buy = (user, ean, cents, d, { store = 'c1', status = 'pending' } = {}) => db.prepare('INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, status) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(`d-${++n}-xxxxxxxx`, user, ean, store, cents, d, status);
+  // Ana's basket: each bought twice before; she last paid Leite 1,00 €, Azeite 8,00 €, Pão 2,00 €.
+  for (const [ean, cents] of [['1000000000001', 100], ['1000000000002', 800], ['1000000000003', 200]]) { ctx.buy(1, ean, cents, day(T, -20)); ctx.buy(1, ean, cents, day(T, -10)); }
   return ctx;
 }
 
-test('the threshold: at least 10 % AND at least 0,20 € below the 30-day median', async (t) => {
-  const { db, history, today } = await setup(t);
-  history('1000000000001', 'Pingo Doce', 100); today('1000000000001', 'Pingo Doce', 85);     // −15 %, −0,15 € → not enough euros
-  history('1000000000002', 'Pingo Doce', 800); today('1000000000002', 'Pingo Doce', 760);    // −5 %, −0,40 € → not enough %
-  history('1000000000003', 'Continente', 200); today('1000000000003', 'Continente', 170, T, 1); // −15 %, −0,30 € → a drop
+test('the threshold: at least 5 % AND at least 0,10 € below the last price you paid', async (t) => {
+  const { db, buy } = await setup(t);
+  buy(2, '1000000000001', 92, T, { status: 'verified' });             // −8 %, −0,08 € → not enough euros
+  buy(2, '1000000000002', 770, T, { status: 'verified' });            // −3,75 %, −0,30 € → not enough %
+  buy(2, '1000000000003', 170, day(T, -1), { store: 'p1', status: 'verified' }); // −15 %, −0,30 € → a drop
   const d = findDrops(db, 1, { today: T });
-  assert.deepStrictEqual(d.map((x) => [x.name, x.pct, x.promo, x.promo_until]), [['Pão', 15, true, '2026-12-07']]);
+  assert.deepStrictEqual(d.map((x) => [x.name, x.chain, x.price_cents, x.was_cents, x.pct, x.mine]), [['Pão', 'Pingo Doce', 170, 200, 15, false]]);
+});
+
+test("someone else's unverified price is not a drop; your own lower price is, with the shop's name", async (t) => {
+  const { db, buy } = await setup(t);
+  buy(2, '1000000000002', 600, T); // Rui's, pending
+  assert.deepStrictEqual(findDrops(db, 1, { today: T }), []);
+  buy(1, '1000000000002', 650, T, { store: 'p1' });
+  assert.deepStrictEqual(findDrops(db, 1, { today: T }).map((x) => [x.chain, x.mine, x.pct]), [['Pingo Doce Nogueira', true, 19]]);
 });
 
 test('one email a day with all drops; the same drop is not reported again, a further drop is', async (t) => {
-  const { db, history, today } = await setup(t);
-  history('1000000000001', 'Pingo Doce', 200); today('1000000000001', 'Pingo Doce', 150);
-  history('1000000000003', 'Continente', 200); today('1000000000003', 'Continente', 170);
+  const { db, buy } = await setup(t);
+  buy(2, '1000000000001', 80, T, { status: 'verified' });
+  buy(2, '1000000000003', 170, T, { status: 'verified' });
   const outbox = [];
   const send = async (m) => { outbox.push(m); return { sent: true }; };
-  assert.strictEqual((await sendDrops(db, { today: T, send })).sent, 1);
+  assert.strictEqual((await sendDrops(db, { today: T, send, gapMs: 0 })).sent, 1);
   assert.match(outbox[0].subject, /2 produtos do teu cabaz baixaram/);
-  assert.strictEqual((await sendDrops(db, { today: T, send })).already_today, 1, 'at most one a day');
-  // next day: same prices → not news
-  const T2 = day(T, 1);
-  today('1000000000001', 'Pingo Doce', 150, T2); today('1000000000003', 'Continente', 170, T2);
-  assert.strictEqual((await sendDrops(db, { today: T2, send })).no_drops, 1);
-  // the day after: Leite drops further → reported
+  assert.strictEqual((await sendDrops(db, { today: T, send, gapMs: 0 })).already_today, 1, 'at most one a day');
+  const T2 = day(T, 1); // the same prices are still in the window: not news
+  assert.strictEqual((await sendDrops(db, { today: T2, send, gapMs: 0 })).no_drops, 1);
   const T3 = day(T, 2);
-  today('1000000000001', 'Pingo Doce', 120, T3);
-  await sendDrops(db, { today: T3, send });
+  buy(2, '1000000000001', 70, T3, { status: 'verified' }); // Leite drops further
+  await sendDrops(db, { today: T3, send, gapMs: 0 });
   assert.strictEqual(outbox.length, 2);
-  assert.match(outbox[1].subject, /Baixou: Leite no Pingo Doce/);
+  assert.match(outbox[1].subject, /Baixou: Leite no Continente, −30%/);
 });
 
-test('not enough history (fewer than 7 days) is never a drop', async (t) => {
-  const { db, today } = await setup(t);
-  for (let n = 1; n <= 5; n++) db.prepare("INSERT INTO online_prices (ean, chain, day, price_cents, source) VALUES ('1000000000001', 'Pingo Doce', ?, 300, 't')").run(day(T, -n));
-  today('1000000000001', 'Pingo Doce', 100);
-  assert.deepStrictEqual(findDrops(db, 1, { today: T }), []);
-});
-
-test('the email text names product, chain, new and usual price, and the promotion end', () => {
-  const m = buildDropEmail({ name: 'Ana', appUrl: 'https://x', drops: [{ name: 'Pão', chain: 'Continente', price_cents: 170, median_cents: 200, pct: 15, promo: true, promo_until: '2026-12-07' }] });
+test('the email names product, where, the new price and what you paid', () => {
+  const m = buildDropEmail({ name: 'Ana', appUrl: 'https://x', drops: [{ name: 'Pão', chain: 'Continente', price_cents: 170, was_cents: 200, pct: 15, mine: false }] });
   assert.match(m.subject, /Baixou: Pão no Continente, −15%/);
-  assert.match(m.text, /Pão no Continente: 1,70\s€ \(era 2,00\s€, −15%\) · promoção até 07\/12\/26/);
+  assert.match(m.text, /Pão no Continente: 1,70\s€ \(pagaste 2,00\s€, −15%\) · preço da comunidade/);
+  assert.match(m.text, /Comparado com o último preço que pagaste/);
+  assert.doesNotMatch(m.text + m.html, /online/i);
 });

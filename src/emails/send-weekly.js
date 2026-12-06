@@ -1,6 +1,5 @@
 // Sends the weekly email to every user with an address, at most once per ISO week.
-const { basketCost } = require('../basket-cost');
-const { buildWeeklyEmail } = require('./weekly');
+const { buildWeeklyEmail, weeklyBasket } = require('./weekly');
 const { sendMail } = require('../mail');
 const { wants, unsubscribeUrl } = require('../settings');
 const { isContributorUser } = require('../access');
@@ -25,7 +24,7 @@ async function sendWeekly(db, { today, appUrl = process.env.APP_URL || '', send 
     if (!wantsEmail(u.id, 'weekly')) { counts.opted_out += 1; continue; }
     if (db.prepare("SELECT 1 FROM email_log WHERE user_id = ? AND kind = 'weekly' AND key = ?").get(u.id, week)) { counts.already_sent += 1; continue; }
     const link = unsubscribeUrl(appUrl, secret, u.id, 'weekly');
-    const mail = buildWeeklyEmail({ name: u.name, cost: basketCost(db, u.id, { today, community: true }), appUrl, footer: 'Recebes este email aos sábados.', unsubscribe: link });
+    const mail = buildWeeklyEmail({ name: u.name, basket: weeklyBasket(db, u.id, { today }), appUrl, footer: 'Recebes este email aos sábados.', unsubscribe: link });
     if (!mail) { counts.nothing_to_compare += 1; continue; }
     const r = await send({ to: u.email, ...mail, headers: { 'List-Unsubscribe': `<${link}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
     if (!r.sent) { counts.not_sent += 1; continue; }
