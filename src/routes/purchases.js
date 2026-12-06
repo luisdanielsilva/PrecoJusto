@@ -14,7 +14,7 @@ function validDay(day, today) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day && day >= '2020-01-01' && day <= today;
 }
 
-function purchaseRoutes(db) {
+function purchaseRoutes(db, { publicMode = false } = {}) {
   const r = express.Router();
   const byClientId = db.prepare('SELECT * FROM purchases WHERE client_id = ?');
   const insert = db.prepare(`INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, prefill_accepted, in_store)
@@ -88,7 +88,10 @@ function purchaseRoutes(db) {
   });
 
   // The last 50 purchases from everyone in the household, newest first.
+  // On the public site, only your own purchases (grouped by day and shop on the phone): never anyone else's who,
+  // where and when. The Part 1 household shares its list.
   r.get('/recent', (req, res) => {
+    const onlyMine = publicMode && req.user.via === 'session';
     const purchases = db.prepare(`
       SELECT p.id, p.ean, p.price_cents, p.day, p.created_at, p.store_id, p.user_id,
              pr.name AS product_name, pr.quantity, s.name AS store_name, s.chain, s.address AS store_address, COALESCE(u.alias, u.name) AS user_name
@@ -96,9 +99,9 @@ function purchaseRoutes(db) {
       JOIN products pr ON pr.ean = p.ean
       JOIN stores s ON s.id = p.store_id
       JOIN users u ON u.id = p.user_id
-      WHERE p.deleted_at IS NULL
+      WHERE p.deleted_at IS NULL AND (? = 0 OR p.user_id = ?)
       ORDER BY p.day DESC, p.created_at DESC, p.id DESC
-      LIMIT 50`).all();
+      LIMIT ?`).all(onlyMine ? 1 : 0, req.user.id, onlyMine ? 500 : 50);
     res.json({ purchases, me: req.user.id });
   });
 

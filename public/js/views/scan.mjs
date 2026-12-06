@@ -26,6 +26,8 @@ export function scanView(el) {
       <p class="scan-msg muted" role="status">A abrir a câmara…</p>
       <p class="scan-code" aria-live="polite" hidden></p>
       <button type="button" class="secondary type-code">Escrever código</button>
+      <a class="btn secondary read-receipt" href="#/ler-talao">🧾 Ler talão</a>
+      <p class="muted small receipt-hint">O talão junta de uma vez os produtos e os preços que pagaste.</p>
       <form class="manual" hidden>
         <label for="manual-code">Código de barras</label>
         <input id="manual-code" inputmode="numeric" autocomplete="off" pattern="[0-9 ]*" maxlength="16" placeholder="ex.: 5601234567892">

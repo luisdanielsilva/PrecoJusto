@@ -289,3 +289,19 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px s
 .flag.good { background: rgb(46 160 90 / .13); }
 .flag.bad { background: rgb(210 60 50 / .12); }
 .per-unit li.self { font-weight: 600; }
+
+/* O meu cabaz: totals and target badges */
+.basket-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; }
+.basket-totals > div { background: var(--bg); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.basket-totals strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.basket-totals .good, .diff-badge.good { color: var(--brand); }
+.basket-totals .bad, .diff-badge.bad { color: var(--danger, #b3261e); }
+.diff-badge { display: block; font-size: .78rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+ol.basket-items { padding-left: 0; list-style: none; }
+
+/* Compras: one block per day and shop */
+.visit { margin-top: 14px; }
+.visit-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 10px; background: var(--bg); border-radius: 10px; }
+.visit-total { font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scan .read-receipt { text-align: center; }
+.receipt-hint { text-align: center; margin: 0; }

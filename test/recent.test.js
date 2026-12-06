@@ -50,3 +50,22 @@ test("you cannot delete the other person's purchase", async (t) => {
   assert.strictEqual((await del(999, A)).status, 404);
   assert.strictEqual((await del(p.id, {})).status, 401);
 });
+
+test('public site: the purchases list holds only your own (never who else bought what, where, when)', async (t) => {
+  const { createLoginToken } = require('../src/auth');
+  const ctx = await startApp(t, { publicMode: true });
+  const login = async (email) => {
+    const res = await fetch(`${ctx.base}/entrar`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `t=${createLoginToken(ctx.db, email)}`, redirect: 'manual' });
+    return { headers: { cookie: res.headers.get('set-cookie').split(';')[0] } };
+  };
+  const ana = await login('ana@example.com');
+  await login('rui@example.com');
+  const id = (email) => ctx.db.prepare('SELECT id FROM users WHERE email = ?').pluck().get(email);
+  ctx.db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('l', 'Lidl', 'Lidl', 41.5, -8.4)").run();
+  ctx.db.prepare("INSERT INTO products (ean) VALUES ('5000112637922')").run();
+  const buy = (user, c) => ctx.db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, ?, '5000112637922', 'l', 99, '2026-12-01')").run(c, user);
+  buy(id('ana@example.com'), 'pa-1-xxxxxxxx');
+  buy(id('rui@example.com'), 'pr-1-xxxxxxxx');
+  const { purchases } = await (await ctx.get('/api/recent', ana)).json();
+  assert.deepStrictEqual(purchases.map((p) => p.user_id), [id('ana@example.com')]);
+});

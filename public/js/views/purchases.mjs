@@ -56,7 +56,7 @@ function purchaseRow(p, me) {
   li.innerHTML = `
     <a class="what" href="#/p/${encodeURIComponent(p.ean)}">
       <strong>${esc(p.product_name || 'Produto sem nome')}</strong>${p.quantity ? ` <span class="muted">${esc(p.quantity)}</span>` : ''}<br>
-      <span class="muted">${esc(p.store_name)} · ${formatDay(p.day)} · ${esc(p.user_name)}</span>
+      ${p.user_id === me ? '' : `<span class="muted">${esc(p.user_name)}</span>`}
     </a>
     <div class="right">
       <strong class="price">${formatPrice(p.price_cents)}</strong>
@@ -78,15 +78,34 @@ function purchaseRow(p, me) {
   return li;
 }
 
+// One shopping trip = one day at one shop. Newest first, as the server sends them.
+export function groupByVisit(purchases) {
+  const groups = new Map();
+  for (const p of purchases) {
+    const k = `${p.day}|${p.store_id}`;
+    if (!groups.has(k)) groups.set(k, { day: p.day, store_name: p.store_name, store_address: p.store_address, chain: p.chain, items: [] });
+    groups.get(k).items.push(p);
+  }
+  return [...groups.values()].map((g) => ({ ...g, total_cents: g.items.reduce((s, p) => s + p.price_cents, 0) }));
+}
+
+function visitBlock(g, me) {
+  const box = document.createElement('div');
+  box.className = 'visit';
+  const n = g.items.length;
+  box.innerHTML = `<div class="visit-head"><div><strong>${esc(g.store_name)}</strong>${g.store_address ? ` <span class="muted small">${esc(g.store_address)}</span>` : ''}<br>
+    <span class="muted small">${formatDay(g.day)} · ${n} ${n === 1 ? 'produto' : 'produtos'}</span></div><strong class="visit-total">${formatPrice(g.total_cents)}</strong></div>`;
+  const ul = document.createElement('ul');
+  ul.className = 'rows purchases';
+  ul.append(...g.items.map((p) => purchaseRow(p, me)));
+  box.append(ul);
+  return box;
+}
+
 export async function purchasesView(el) {
   el.replaceChildren();
   const card = await outboxCard();
   if (card) el.append(card);
-  const read = document.createElement('a');
-  read.href = '#/ler-talao';
-  read.className = 'btn secondary read-receipt';
-  read.textContent = '🧾 Ler talão';
-  el.append(read);
   const list = document.createElement('section');
   list.className = 'card';
   list.innerHTML = '<h2>Compras</h2><p class="muted">A carregar…</p>';
@@ -97,10 +116,7 @@ export async function purchasesView(el) {
       list.innerHTML = '<h2>Compras</h2><p class="muted">Ainda não há compras. Digitaliza um produto e guarda o preço.</p>';
       return;
     }
-    const ul = document.createElement('ul');
-    ul.className = 'rows purchases';
-    ul.append(...purchases.map((p) => purchaseRow(p, me)));
-    list.replaceChildren(Object.assign(document.createElement('h2'), { textContent: 'Compras' }), ul);
+    list.replaceChildren(Object.assign(document.createElement('h2'), { textContent: 'Compras' }), ...groupByVisit(purchases).map((g) => visitBlock(g, me)));
   } catch {
     list.innerHTML = '<h2>Compras</h2><p class="muted">Sem rede: a lista aparece quando houver ligação.</p>';
   }

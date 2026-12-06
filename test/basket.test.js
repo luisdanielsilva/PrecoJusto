@@ -38,14 +38,49 @@ test('a removal sticks after new purchases; a manual add appears; deleted purcha
   assert.deepStrictEqual(names(usualBasket(db, 1, { today: TODAY })), ['Pão']);
 });
 
-test('API: get, add, remove; bad action 400; unknown product 404', async (t) => {
+test('API: the basket can no longer be edited by hand (always the top 20)', async (t) => {
   const { get, post } = await setup(t);
   const A = { headers: { 'Tailscale-User-Login': 'a@x' } };
   assert.deepStrictEqual((await (await get('/api/basket', A)).json()).items, []);
-  assert.deepStrictEqual(names((await (await post('/api/basket/1000000000004', { action: 'add' }, A)).json()).items), ['Café']);
-  assert.deepStrictEqual((await (await post('/api/basket/1000000000004', { action: 'remove' }, A)).json()).items, []);
-  assert.strictEqual((await post('/api/basket/1000000000004', { action: 'x' }, A)).status, 400);
-  assert.strictEqual((await post('/api/basket/9999999999999', { action: 'add' }, A)).status, 404);
+  assert.strictEqual((await post('/api/basket/1000000000004', { action: 'add' }, A)).status, 404);
+});
+
+test('top 20 only, most bought first', async (t) => {
+  const { db } = await setup(t);
+  let n = 0;
+  for (let k = 0; k < 25; k++) {
+    const ean = String(2000000000000 + k);
+    db.prepare('INSERT INTO products (ean, name) VALUES (?, ?)').run(ean, `P${k}`);
+    for (let x = 0; x < 2 + (k % 3); x++) db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, 1, ?, 's', 100, '2026-12-01')").run(`t-${++n}-xxxxxxxx`, ean);
+  }
+  const items = usualBasket(db, 1, { today: TODAY });
+  assert.strictEqual(items.length, 20);
+  assert.ok(items.every((i, k) => k === 0 || items[k - 1].times >= i.times));
+});
+
+test('target price: the cheapest ever (yours, or a verified community price by chain only) against your latest', async (t) => {
+  const { basketTargets, basketTotals } = require('../src/basket');
+  const { db, get } = await setup(t);
+  db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('r', 'Recheio', 'Recheio', 41.5, -8.4)").run();
+  let n = 0;
+  const buyAt = (user, ean, day, cents, store = 's', status = 'pending') => db.prepare('INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, status) VALUES (?, ?, ?, ?, ?, ?, ?)').run(`tg-${++n}-xxxxxxxx`, user, ean, store, cents, day, status);
+  buyAt(1, '1000000000001', '2026-05-01', 89, 'r');                 // Leite: your cheapest ever, older than 90 days
+  buyAt(1, '1000000000001', '2026-11-01', 99); buyAt(1, '1000000000001', '2026-12-01', 105);
+  buyAt(1, '1000000000003', '2026-11-10', 749); buyAt(1, '1000000000003', '2026-12-02', 699);   // Azeite: latest is the cheapest
+  buyAt(2, '1000000000003', '2026-12-01', 649, 'r', 'verified');   // Rui saw it cheaper, verified
+  buyAt(2, '1000000000001', '2026-12-01', 50, 'r', 'pending');     // not verified: doesn't count
+  const items = basketTargets(db, 1, usualBasket(db, 1, { today: TODAY }));
+  const leite = items.find((i) => i.name === 'Leite');
+  assert.deepStrictEqual(leite.target, { price_cents: 89, source: 'mine', store: 'Recheio', day: '2026-05-01' });
+  assert.strictEqual(leite.recent.price_cents, 105);
+  assert.strictEqual(leite.diff_cents, 16);
+  assert.strictEqual(leite.diff_pct, 18);
+  const azeite = items.find((i) => i.name === 'Azeite');
+  assert.deepStrictEqual(azeite.target, { price_cents: 649, source: 'community', chain: 'Recheio' }, 'no store, person or day');
+  assert.strictEqual(azeite.diff_cents, 50);
+  assert.deepStrictEqual(basketTotals(items), { items: 2, recent_cents: 804, target_cents: 738, diff_cents: 66, at_target: 0 });
+  const api = await (await get('/api/basket', { headers: { 'Tailscale-User-Login': 'a@x' } })).json();
+  assert.strictEqual(api.totals.diff_cents, 66);
 });
 
 test('recurring spend: each item\'s total, average and last price in 90 days; most bought first; pace per month', async (t) => {

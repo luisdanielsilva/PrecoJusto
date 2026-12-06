@@ -1,5 +1,6 @@
-// Each person's usual basket: bought at least twice in the last 90 days, plus manual adds, minus manual removals.
-function usualBasket(db, userId, { today, minTimes = 2, days = 90 } = {}) {
+// Each person's usual basket: their top 20 products bought at least twice in the last 90 days. (Manual adds and
+// removals are no longer offered in the app, migration 041; the engine still honours them.)
+function usualBasket(db, userId, { today, minTimes = 2, days = 90, limit = 20 } = {}) {
   const since = new Date(new Date(`${today}T12:00:00Z`).getTime() - days * 86400000).toISOString().slice(0, 10);
   const bought = db.prepare(`
     SELECT ean, COUNT(*) AS times, MAX(day) AS last_day FROM purchases
@@ -15,7 +16,37 @@ function usualBasket(db, userId, { today, minTimes = 2, days = 90 } = {}) {
     FROM purchases WHERE user_id = ? AND ean = ? AND deleted_at IS NULL AND day > ?`);
   // Most bought first, then what costs you most.
   return [...items.values()].map((i) => ({ ...i, ...product.get(i.ean), ...spend.get(userId, i.ean, userId, i.ean, since) }))
-    .sort((a, b) => b.times - a.times || b.spent_cents - a.spent_cents || (a.name || '').localeCompare(b.name || '', 'pt'));
+    .sort((a, b) => b.times - a.times || b.spent_cents - a.spent_cents || (a.name || '').localeCompare(b.name || '', 'pt'))
+    .slice(0, limit);
+}
+
+// The target price of each basket item: the cheapest ever found, by you (store and day) or in a verified community
+// price (chain only: never who, which shop or when), against your most recent price.
+function basketTargets(db, userId, items) {
+  const mineMin = db.prepare(`SELECT p.price_cents, p.day, s.name AS store FROM purchases p JOIN stores s ON s.id = p.store_id
+    WHERE p.user_id = ? AND p.ean = ? AND p.deleted_at IS NULL ORDER BY p.price_cents, p.day DESC LIMIT 1`);
+  const communityMin = db.prepare(`SELECT p.price_cents, s.chain FROM purchases p JOIN stores s ON s.id = p.store_id
+    WHERE p.ean = ? AND p.user_id <> ? AND p.status = 'verified' AND p.deleted_at IS NULL ORDER BY p.price_cents LIMIT 1`);
+  const last = db.prepare(`SELECT p.price_cents, p.day, s.name AS store FROM purchases p JOIN stores s ON s.id = p.store_id
+    WHERE p.user_id = ? AND p.ean = ? AND p.deleted_at IS NULL ORDER BY p.day DESC, p.created_at DESC, p.id DESC LIMIT 1`);
+  return items.map((i) => {
+    const mine = mineMin.get(userId, i.ean);
+    const others = communityMin.get(i.ean, userId);
+    const recent = last.get(userId, i.ean);
+    let target = null;
+    if (mine) target = { price_cents: mine.price_cents, source: 'mine', store: mine.store, day: mine.day };
+    if (others && (!target || others.price_cents < target.price_cents)) target = { price_cents: others.price_cents, source: 'community', chain: others.chain };
+    const diff = target && recent ? recent.price_cents - target.price_cents : null;
+    return { ...i, target, recent: recent || null, diff_cents: diff, diff_pct: diff != null && target.price_cents ? Math.round((diff / target.price_cents) * 1000) / 10 : null };
+  });
+}
+
+// The whole basket at your most recent prices against the target prices (items that have both).
+function basketTotals(items) {
+  const both = items.filter((i) => i.recent && i.target);
+  const recent = both.reduce((s, i) => s + i.recent.price_cents, 0);
+  const target = both.reduce((s, i) => s + i.target.price_cents, 0);
+  return { items: both.length, recent_cents: recent, target_cents: target, diff_cents: recent - target, at_target: both.filter((i) => i.diff_cents === 0).length };
 }
 
 // The recurring spend: what the basket's items cost you in the window, and that pace per month (30 days).
@@ -29,4 +60,4 @@ function setBasketItem(db, userId, ean, action) {
     ON CONFLICT (user_id, ean) DO UPDATE SET action = excluded.action, changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`).run(userId, ean, action);
 }
 
-module.exports = { usualBasket, setBasketItem, basketSpend };
+module.exports = { usualBasket, setBasketItem, basketSpend, basketTargets, basketTotals };

@@ -21,8 +21,8 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre�
 ## Stack
 
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
-- Tests: `node --test`, run with `npm test`. All 308 pass (1 network test skipped).
-- Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **040**. They are applied at start-up by `src/db.js`.
+- Tests: `node --test`, run with `npm test`. All 311 pass (1 network test skipped).
+- Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **041**. They are applied at start-up by `src/db.js`.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher, receipt reading, label-photo reading, weekly bot. All of it shares one monthly cap (`CLAUDE_MONTHLY_CAP_USD`), tracked in `api_spend`. **It is currently OFF: there is no API key on the server yet** (owner decision).
 - Email: Resend SMTP through nodemailer (`src/mail.js`), sending from `Preços <precos@singleuseapps.com>`.
 - Web push: VAPID keys, with the `web-push` library.
@@ -116,6 +116,8 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 - **Participation points** (2026-12-05): +1 for every price saved, at once (same product, store and day once; dated within 7 days of saving; at most 10 a day; lost if the price is deleted or flagged). Worked out from `purchases` (`savedPoints` in `src/points.js`), never written to the `points` ledger, which stays verified-only. They show in the totals but do not count for Contribuidor de topo or the monthly prize.
 - **The store follows the phone** (2026-12-06, `public/js/here.mjs`): a fresh GPS fix when the app opens or comes back (2+ min); the store found there, or one picked by hand, stays for every price while you're within 300 m of where it was set (3 hours max). Moving on picks the nearest store within 200 m, or none: never the old store. A fix vaguer than ±100 m (iPhone "approximate location") never picks a store. The server's "last store in 3 hours" is only used when the phone knows nothing.
 - **Unit prices and "cheapest/dearest you've paid"** (2026-12-06, `public/js/unit-price.mjs`): price per kg / L / unit read from the size text (then the name; "Pack 2" multiplies; pieces like "10 caps"/"40 unidades" win over a volume). Shown on the product page, in the price form as you type, and in a "Por kg" list of your own similar products (same OFF group, else same brand: `GET /api/product/:ean/similar`, own purchases only).
+- **O meu cabaz** (2026-12-06): always automatic, your own top 20 bought 2+ times in 90 days. No "Juntar" and no "Tirar" (route removed, overrides cleared in 041). Each item has a **target price**: the cheapest ever found, by you (store and day) or in a verified community price (chain only). It's compared with your most recent price, with totals at recent vs target prices. No "where is it cheaper" card. Not a Christmas basket (owner said no).
+- **Compras** lists only your own purchases on the public site (`/api/recent`; it used to send everyone's), grouped by day and shop with a total. **Ler talão** sits on Digitalizar.
 - **Stores include the food cash & carries** Recheio and Makro (`shop=wholesale` with those brands).
 - **`products.in_off`** (migration 040): 1 found in Open Food Facts, 0 not found (to send them later: `SELECT * FROM products WHERE in_off = 0`), NULL not checked. Generated from `off_status`.
 - **Contribuidor de topo** (2026-12-05): the top 10 % by verified points in 90 days (at least 1 place, at least 10 points; admins and banned people are not ranked) see the full price statistics (`src/stats.js`, `#/estatisticas`), as do admins. The owner can grant it by hand: `scripts/set-top.js <id> [off]`. Statistics are aggregates of verified prices only; a single store needs 3+ prices from 2+ people. No CSV export (owner decision).
