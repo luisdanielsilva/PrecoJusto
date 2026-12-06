@@ -6,29 +6,23 @@
 // in the subject and the text. A test is never logged, so the real Saturday / daily emails still go out as usual.
 const { openDb, migrate } = require('../src/db');
 const { sendMail } = require('../src/mail');
-const { basketCost } = require('../src/basket-cost');
-const { buildWeeklyEmail } = require('../src/emails/weekly');
+const { buildWeeklyEmail, weeklyBasket } = require('../src/emails/weekly');
 const { findDrops, buildDropEmail } = require('../src/emails/drops');
 const { todayLisbon } = require('../public/js/format.mjs');
 
-// Made-up numbers in the shapes the two emails take, for when there are no real prices to compare yet.
-const SAMPLE_COST = {
-  items: 5, common_items: 4,
-  cheapest: { chain: 'Lidl', saves_cents: 312, vs: 'Continente' },
-  chains: [
-    { chain: 'Lidl', comparable: true, common_total_cents: 1846, promos: 1, missing: [] },
-    { chain: 'Pingo Doce', comparable: true, common_total_cents: 2011, promos: 0, missing: [] },
-    { chain: 'Continente', comparable: true, common_total_cents: 2158, promos: 2, missing: [{ name: 'Café Delta 250 g' }] },
-  ],
-  per_item: [
-    { name: 'Azeite Gallo 750 ml', prices: { Lidl: 649, Continente: 849, 'Pingo Doce': 799 } },
-    { name: 'Leite Mimosa 1 L', prices: { Lidl: 89, Continente: 95, 'Pingo Doce': 92 } },
-    { name: 'Arroz Cigala 1 kg', prices: { Lidl: 189, Continente: 179, 'Pingo Doce': 185 } },
+// Made-up numbers in the shapes the two emails take, for when there is nothing real to show yet.
+const item = (name, recent, target, chains) => ({ name, recent: { price_cents: recent }, target, chains, diff_cents: recent - target.price_cents });
+const SAMPLE_BASKET = {
+  items: [
+    item('Azeite Gallo', 849, { price_cents: 649, source: 'community', chain: 'Lidl' }, [{ chain: 'Lidl', price_cents: 649 }, { chain: 'Continente', price_cents: 849 }]),
+    item('Leite Mimosa 1 L', 95, { price_cents: 89, source: 'mine', store: 'Pingo Doce Nogueira', day: '2026-11-28' }, [{ chain: 'Pingo Doce', price_cents: 89 }, { chain: 'Continente', price_cents: 95 }]),
+    item('Café Delta 250 g', 329, { price_cents: 329, source: 'mine', store: 'Continente Nova Arcada', day: '2026-12-05' }, [{ chain: 'Continente', price_cents: 329 }]),
   ],
 };
+SAMPLE_BASKET.totals = { items: 3, recent_cents: 1273, target_cents: 1067, diff_cents: 206 };
 const SAMPLE_DROPS = [
-  { ean: '1', name: 'Azeite Gallo 750 ml', chain: 'Continente', price_cents: 599, median_cents: 849, pct: 29, promo: true, promo_until: null },
-  { ean: '2', name: 'Café Delta 250 g', chain: 'Pingo Doce', price_cents: 329, median_cents: 389, pct: 15, promo: false },
+  { ean: '1', name: 'Azeite Gallo 750 ml', chain: 'Continente', price_cents: 599, was_cents: 849, pct: 29, mine: false },
+  { ean: '2', name: 'Café Delta 250 g', chain: 'Pingo Doce Nogueira', price_cents: 299, was_cents: 329, pct: 9, mine: true },
 ];
 
 (async () => {
@@ -47,8 +41,8 @@ const SAMPLE_DROPS = [
   let real = true;
   if (kind === 'weekly') {
     const footer = 'Recebes este email aos sábados.';
-    mail = buildWeeklyEmail({ name: u.name, cost: basketCost(db, u.id, { today, community: true }), appUrl, footer });
-    if (!mail) { real = false; mail = buildWeeklyEmail({ name: u.name, cost: SAMPLE_COST, appUrl, footer }); }
+    mail = buildWeeklyEmail({ name: u.name, basket: weeklyBasket(db, u.id, { today }), appUrl, footer });
+    if (!mail) { real = false; mail = buildWeeklyEmail({ name: u.name, basket: SAMPLE_BASKET, appUrl, footer }); }
   } else if (kind === 'drops') {
     const drops = findDrops(db, u.id, { today });
     if (!drops.length) real = false;
