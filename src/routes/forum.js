@@ -36,28 +36,48 @@ function forumRoutes(db) {
     res.status(201).json({ id: addPost(db, t.id, req.user.id, body) });
   });
 
-  // ---- the general forum (#111) ----
+  // ---- the forum (#111), in fixed channels (owner, 2026-12-06) ----
+  const promos = require('../promos');
+  r.get('/forum/channels', only, (req, res) => {
+    res.json({ channels: db.prepare(`
+      SELECT c.id, c.name, c.about, c.kind,
+             (SELECT COUNT(*) FROM threads t WHERE t.channel = c.id AND t.kind = 'forum' AND t.hidden = 0) AS threads,
+             (SELECT MAX(COALESCE(t.last_post_at, t.created_at)) FROM threads t WHERE t.channel = c.id AND t.kind = 'forum' AND t.hidden = 0) AS active_at
+      FROM forum_channels c ORDER BY c.position`).all() });
+  });
+  // Announce a promotion in "Promoções a Decorrer": it then goes on air for everyone (src/promos.js).
+  r.post('/forum/promos', only, express.json(), (req, res) => {
+    const out = promos.postPromo(db, req.user.id, req.body || {}, { addPost });
+    if (!out.ok) return res.status(400).json({ error: 'bad_promo', message: out.message });
+    res.status(201).json({ id: out.id });
+  });
+  // The promotion on air now, for every signed-in user (not only contributors): what the Comunidade tab scrolls.
+  r.get('/promos/now', (req, res) => res.json(promos.promoOnAir(db)));
+
   r.get('/forum', only, (req, res) => {
+    const channel = typeof req.query.channel === 'string' ? req.query.channel : null;
     res.json({ threads: db.prepare(`
       SELECT t.id, t.title, t.is_bot, t.created_at, COALESCE(t.last_post_at, t.created_at) AS active_at,
              CASE WHEN t.is_bot THEN ? ELSE COALESCE(u.alias, u.name) END AS by,
              (SELECT COUNT(*) FROM posts p WHERE p.thread_id = t.id AND p.hidden = 0) AS posts
       FROM threads t LEFT JOIN users u ON u.id = t.user_id
-      WHERE t.kind = 'forum' AND t.hidden = 0 ORDER BY active_at DESC LIMIT 50`).all(BOT_NAME) });
+      WHERE t.kind = 'forum' AND t.hidden = 0 AND (? IS NULL OR t.channel = ?) ORDER BY active_at DESC LIMIT 50`).all(BOT_NAME, channel, channel) });
   });
   r.post('/forum', only, express.json(), (req, res) => {
     const title = text(req.body && req.body.title, 3, 100);
     const body = text(req.body && req.body.body, 1, 1000);
     if (!title || !body) return res.status(400).json({ error: 'bad_thread', message: 'Título de 3 a 100 caracteres e mensagem de 1 a 1000.' });
-    const { lastInsertRowid: id } = db.prepare("INSERT INTO threads (kind, title, user_id) VALUES ('forum', ?, ?)").run(title, req.user.id);
+    const channel = db.prepare("SELECT id FROM forum_channels WHERE id = ? AND kind = 'chat'").pluck().get((req.body && req.body.channel) || 'geral');
+    if (!channel) return res.status(400).json({ error: 'bad_channel', message: 'Nesse canal só se anunciam promoções.' });
+    const { lastInsertRowid: id } = db.prepare("INSERT INTO threads (kind, title, user_id, channel) VALUES ('forum', ?, ?, ?)").run(title, req.user.id, channel);
     addPost(db, id, req.user.id, body);
     res.status(201).json({ id });
   });
   r.get('/forum/:id', only, (req, res) => {
-    const t = db.prepare(`SELECT t.id, t.title, t.is_bot, CASE WHEN t.is_bot THEN ? ELSE COALESCE(u.alias, u.name) END AS by
+    const t = db.prepare(`SELECT t.id, t.title, t.is_bot, t.channel, (SELECT name FROM forum_channels c WHERE c.id = t.channel) AS channel_name, CASE WHEN t.is_bot THEN ? ELSE COALESCE(u.alias, u.name) END AS by
       FROM threads t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ? AND t.kind = 'forum' AND t.hidden = 0`).get(BOT_NAME, Number(req.params.id));
     if (!t) return res.status(404).json({ error: 'not_found' });
-    res.json({ thread: t, posts: threadPosts(db, t.id, { admin: require('./moderation').isAdmin(db, req.user) }) });
+    res.json({ thread: t, promo: promos.promoOf(db, t.id), posts: threadPosts(db, t.id, { admin: require('./moderation').isAdmin(db, req.user) }) });
   });
   r.post('/forum/:id', only, express.json(), (req, res) => {
     const t = db.prepare("SELECT id FROM threads WHERE id = ? AND kind = 'forum' AND hidden = 0").get(Number(req.params.id));

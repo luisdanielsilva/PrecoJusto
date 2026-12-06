@@ -41,7 +41,7 @@ async function postWeeklyThread(db, { client, capUsd = process.env.CLAUDE_MONTHL
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim().slice(0, 1000);
   if (!text) return { posted: false, reason: 'empty answer' };
   const title = `${topic.name}: ${topic.pct > 0 ? '+' : ''}${String(topic.pct).replace('.', ',')}% em ${topic.city} este mês`.slice(0, 100);
-  const { lastInsertRowid: id } = db.prepare("INSERT INTO threads (kind, title, is_bot) VALUES ('forum', ?, 1)").run(title);
+  const { lastInsertRowid: id } = db.prepare("INSERT INTO threads (kind, title, is_bot, channel) VALUES ('forum', ?, 1, 'geral')").run(title);
   addPost(db, id, null, `${text}\n\n(Mensagem escrita automaticamente pelo bot do Preços, a partir de: ${facts})`, { isBot: true });
   return { posted: true, thread_id: id, title };
 }
