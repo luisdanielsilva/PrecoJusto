@@ -2,6 +2,8 @@
 import { api, ApiError } from './api.mjs';
 import * as queue from './queue.mjs';
 import { startAutoSync } from './sync.mjs';
+import { refreshHere } from './here.mjs';
+import { getStores } from './store-picker.mjs';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const view = $('#view');
@@ -155,8 +157,15 @@ export async function start() {
   addEventListener('hashchange', render);
   fetch('health').then((r) => r.json()).then((h) => { $('#version').textContent = `v${h.version}`; }).catch(() => setOnline(false));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  if (await whoAmI()) { render(); refreshPoints(); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPoints(); });
+  // Which store you're in: a fresh position on opening the app and on coming back to it, so the store from home or
+  // from the last shop is never assumed (here.mjs). Never asks for the location by itself.
+  const locate = (gap) => refreshHere(getStores, { minGapMs: gap }).catch(() => {});
+  if (await whoAmI()) { render(); refreshPoints(); locate(0); }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    refreshPoints();
+    if (state.user) locate(2 * 60 * 1000);
+  });
   // Send what was saved without signal: now, when the phone is back online, and every minute while anything waits.
   startAutoSync({
     onDone: (r) => { if (!r.stopped) setOnline(true); if (r.sent) { toast(`${r.sent} preço(s) enviado(s).`); refreshPoints(); } },

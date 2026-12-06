@@ -41,11 +41,16 @@ async function loadStores() {
   return cache;
 }
 
-// Renders into `container`; returns { value(), set(id) }.
-export async function storePicker(container, { preselect } = {}) {
+// The store list for other parts of the app (the current-store check on opening): the copy loaded this session, or
+// a fresh load.
+export async function getStores() { return (cache || await loadStores()).stores; }
+
+// Renders into `container`; returns { value(), set(id), clear() }. `noDefault`: the phone knows better than the
+// server's "last store in 3 hours" (you've moved, or you're somewhere with no known store).
+export async function storePicker(container, { preselect, noDefault = false } = {}) {
   const data = await loadStores();
   const byId = new Map(data.stores.map((s) => [s.id, s]));
-  let selected = (preselect && byId.has(preselect) && preselect) || data.default_store_id || '';
+  let selected = (preselect && byId.has(preselect) && preselect) || (noDefault ? '' : data.default_store_id) || '';
 
   container.innerHTML = `
     <label>Loja</label>
@@ -91,5 +96,5 @@ export async function storePicker(container, { preselect } = {}) {
     container.dispatchEvent(new CustomEvent('change', { bubbles: true }));
   });
   drawButton();
-  return { value: () => selected, set: (id) => { if (byId.has(id)) { selected = id; drawButton(); } }, stores: data.stores };
+  return { value: () => selected, set: (id) => { if (byId.has(id)) { selected = id; drawButton(); } }, clear: () => { selected = ''; drawButton(); }, stores: data.stores };
 }

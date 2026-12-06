@@ -47,6 +47,7 @@ test('enrich fills the product; a name typed by the user is never overwritten', 
   assert.strictEqual(p.name, 'Coca-Cola Original');
   assert.strictEqual(p.name_source, 'off');
   assert.strictEqual(p.off_status, 'found');
+  assert.strictEqual(p.in_off, 1);
   assert.strictEqual(p.nutriscore, 'E');
   assert.strictEqual(p.category_group, 'Refrigerantes');
 
@@ -62,9 +63,11 @@ test('enrich: not found is recorded, errors leave it unknown', async (t) => {
   const err = await enrichProduct(db, '5000112637922', { fetchImpl: async () => { throw new Error('ECONNRESET'); } });
   assert.strictEqual(err.status, 'error');
   assert.strictEqual(db.prepare('SELECT off_status FROM products').pluck().get(), 'unknown');
+  assert.strictEqual(db.prepare('SELECT in_off FROM products').pluck().get(), null, 'not checked: neither yes nor no');
   await enrichProduct(db, '5000112637922', { fetchImpl: reply(200, notFound) });
   const p = db.prepare('SELECT * FROM products').get();
   assert.strictEqual(p.off_status, 'not_found');
+  assert.strictEqual(p.in_off, 0, 'the yes/no column: not in Open Food Facts');
   assert.ok(p.off_checked_at);
 });
 
