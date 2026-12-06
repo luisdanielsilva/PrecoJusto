@@ -22,8 +22,9 @@ export async function openCode(code, showError) {
 export function scanView(el) {
   el.innerHTML = `
     <section class="scan">
-      <div class="viewfinder"><video playsinline muted></video><div class="aim"></div></div>
+      <div class="viewfinder"><video playsinline muted></video><div class="aim"><i class="laser" hidden></i></div></div>
       <p class="scan-msg muted" role="status">A abrir a câmara…</p>
+      <p class="scan-code" aria-live="polite" hidden></p>
       <button type="button" class="secondary type-code">Escrever código</button>
       <form class="manual" hidden>
         <label for="manual-code">Código de barras</label>
@@ -33,8 +34,12 @@ export function scanView(el) {
     </section>`;
   nearBanner(el).catch(() => {});
   const msg = el.querySelector('.scan-msg');
+  const codeLine = el.querySelector('.scan-code');
+  const laser = el.querySelector('.laser');
   const showError = (text) => { msg.textContent = text; msg.classList.add('error'); };
   const showInfo = (text) => { msg.textContent = text; msg.classList.remove('error'); };
+  // The number just read, on its own line under the message.
+  const showCode = (code) => { codeLine.textContent = code; codeLine.hidden = !code; };
 
   let stop = null;
   let busy = false;
@@ -42,12 +47,16 @@ export function scanView(el) {
   startScanner(el.querySelector('video'), async (code) => {
     if (busy) return;
     busy = true;
-    showInfo(`Lido: ${code}`);
+    laser.classList.add('hit');
+    showInfo('Código lido');
+    showCode(code);
     await openCode(code, showError);
+    laser.classList.remove('hit');
     busy = false;
   }).then((s) => {
     if (!alive) { s(); return; }
     stop = s;
+    laser.hidden = false; // the red line runs while the camera is looking for a code
     showInfo('Aponta para o código de barras.');
   }).catch((err) => {
     showError(cameraErrorMessage(err));
@@ -64,7 +73,7 @@ export function scanView(el) {
     openCode(el.querySelector('#manual-code').value, showError);
   });
 
-  const onHide = () => { if (document.hidden && stop) { stop(); stop = null; showInfo('Câmara parada.'); } };
+  const onHide = () => { if (document.hidden && stop) { stop(); stop = null; laser.hidden = true; showCode(''); showInfo('Câmara parada.'); } };
   document.addEventListener('visibilitychange', onHide);
   // Leaving the screen always turns the camera off.
   return () => { alive = false; document.removeEventListener('visibilitychange', onHide); if (stop) stop(); };
