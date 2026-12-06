@@ -28,6 +28,8 @@ function statsRoutes(db) {
       movers: stats.movers(db),
       trend: stats.trend(db),
       stale: stats.stale(db),
+      city_baskets: stats.cityBaskets(db),
+      city_min_people: stats.CITY_MIN_PEOPLE,
       thresholds: { store_min_prices: stats.STORE_MIN_PRICES, store_min_people: stats.STORE_MIN_PEOPLE },
     });
   });

@@ -21,7 +21,7 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre�
 ## Stack
 
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
-- Tests: `node --test`, run with `npm test`. All 312 pass (1 network test skipped).
+- Tests: `node --test`, run with `npm test`. All 313 pass (1 network test skipped).
 - Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **042**. They are applied at start-up by `src/db.js`.
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher, receipt reading, label-photo reading, weekly bot. All of it shares one monthly cap (`CLAUDE_MONTHLY_CAP_USD`), tracked in `api_spend`. **It is currently OFF: there is no API key on the server yet** (owner decision).
 - Email: Resend SMTP through nodemailer (`src/mail.js`), sending from `Preços <precos@singleuseapps.com>`.
@@ -121,7 +121,7 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 - **Package photos** (2026-12-06, migration 042): a product unknown to Open Food Facts with no picture offers "Tirar foto" on its page ("Agora não" is remembered per product on the phone). It's kept in `PHOTO_DIR/products/`, metadata stripped, never deleted by the label-photo cleanup, and shown to everyone as the product picture. Who took it is never sent. Only that person can retake it. To send to Open Food Facts later: `WHERE in_off = 0 AND photo_path IS NOT NULL`. The privacy page doesn't mention these photos yet (owner to approve the wording).
 - **Stores include the food cash & carries** Recheio and Makro (`shop=wholesale` with those brands).
 - **`products.in_off`** (migration 040): 1 found in Open Food Facts, 0 not found (to send them later: `SELECT * FROM products WHERE in_off = 0`), NULL not checked. Generated from `off_status`.
-- **Contribuidor de topo** (2026-12-05): the top 10 % by verified points in 90 days (at least 1 place, at least 10 points; admins and banned people are not ranked) see the full price statistics (`src/stats.js`, `#/estatisticas`), as do admins. The owner can grant it by hand: `scripts/set-top.js <id> [off]`. Statistics are aggregates of verified prices only; a single store needs 3+ prices from 2+ people. No CSV export (owner decision).
+- **Contribuidor de topo** (2026-12-05): the top 10 % by verified points in 90 days (at least 1 place, at least 10 points; admins and banned people are not ranked) see the full price statistics (`src/stats.js`, `#/estatisticas`), as do admins. The owner can grant it by hand: `scripts/set-top.js <id> [off]`. Statistics are aggregates of verified prices only; a single store needs 3+ prices from 2+ people. No CSV export (owner decision). The page starts with **Cabaz de cada cidade** (`cityBaskets`): the products most people buy 2+ times in 90 days at that city's shops (a product needs 2+ such people), with the 30-day verified median. More statistics will be added there later (owner, 2026-12-06).
 
 ## Owner to-do (what's actually pending)
 
