@@ -9,7 +9,7 @@ import { statusView } from './views/status.mjs';
 import { receiptNewView, receiptReviewView } from './views/receipt.mjs';
 import { labelView } from './views/label.mjs';
 import { renderIndexChart } from './index-chart.mjs';
-import { communityView, dealFormView, threadView, moderationView } from './views/community.mjs';
+import { communityView, dealFormView, threadView, moderationView, channelView } from './views/community.mjs';
 import { statsView } from './views/stats.mjs';
 import { pointsView } from './views/points.mjs';
 
@@ -28,6 +28,7 @@ route('talao', receiptReviewView);
 route('comunidade', communityView);
 route('promocao', dealFormView);
 route('forum', threadView);
+route('canal', channelView);
 route('moderacao', moderationView);
 route('estatisticas', statsView);
 route('pontos', pointsView);

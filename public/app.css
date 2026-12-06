@@ -321,3 +321,17 @@ ol.basket-items { padding-left: 0; list-style: none; }
 .chain-prices { color: var(--fg); }
 .scan a.btn, .label-scan a.btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 .label-note { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: rgb(46 160 90 / .13); font-size: .92rem; }
+
+/* Promoções a Decorrer: the promotion on air, scrolling across the card */
+.ticker { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; padding: 8px 10px; border-radius: 12px; background: var(--warn-bg); color: var(--fg); text-decoration: none; overflow: hidden; }
+.ticker-tag { flex: none; font-size: .8rem; font-weight: 700; color: var(--warn-fg); }
+.ticker-window { flex: 1; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.ticker-track { display: inline-block; padding-left: 100%; animation: ticker 16s linear infinite; }
+@keyframes ticker { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .ticker-window { white-space: normal; mask-image: none; } .ticker-track { padding-left: 0; animation: none; } }
+.promo-links { margin: 4px 0 0; }
+.promo-head { padding: 8px 10px; border-radius: 12px; background: var(--warn-bg); }
+.stacked-form { display: grid; gap: 6px; margin-top: 8px; }
+.stacked-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stacked-form .two input { width: 100%; box-sizing: border-box; }
+.stacked-form label { font-weight: 600; margin-top: 6px; }
