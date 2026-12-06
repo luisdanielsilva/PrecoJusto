@@ -99,7 +99,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(moderationRoutes(db));
     api.use(productRoutes(db, events, { matcherEnabled: matcher.enabled ?? Boolean(process.env.MATCHER_MCP), publicMode }));
     api.use(storeRoutes(db));
-    api.use(purchaseRoutes(db));
+    api.use(purchaseRoutes(db, { publicMode }));
     api.use(basketRoutes(db));
     api.use(settingsRoutes(db));
     api.use(receiptRoutes(db));

@@ -14,7 +14,7 @@ export async function receiptNewView(el) {
   const msg = el.querySelector('.read-msg');
   let blob;
   try { blob = await capturePhoto(slot); } catch { msg.textContent = 'Não foi possível abrir a câmara.'; return; }
-  if (!blob) { go('#/compras'); return; }
+  if (!blob) { go('#/digitalizar'); return; }
   msg.textContent = 'A ler o talão… (pode demorar uns segundos)';
   const res = await fetch('api/receipt', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, credentials: 'same-origin' }).catch(() => null);
   const body = res ? await res.json().catch(() => ({})) : {};
