@@ -15,13 +15,14 @@ async function setup(t) {
 }
 const names = (items) => items.map((i) => i.name);
 
-test('bought at least twice in the last 90 days; each person has their own basket', async (t) => {
+test('bought at least twice, ever (not only the last 90 days); each person has their own basket', async (t) => {
   const { db, buy } = await setup(t);
   buy(1, '1000000000001', '2026-11-01'); buy(1, '1000000000001', '2026-12-01');          // Leite ×2 → in
   buy(1, '1000000000002', '2026-11-20');                                                  // Pão ×1 → out
-  buy(1, '1000000000003', '2026-08-01'); buy(1, '1000000000003', '2026-12-02');          // Azeite: one is older than 90 days → out
+  buy(1, '1000000000003', '2025-08-01'); buy(1, '1000000000003', '2026-12-02');          // Azeite: one over a year ago → still in
   buy(2, '1000000000004', '2026-11-01'); buy(2, '1000000000004', '2026-11-15');          // Rui's Café
-  assert.deepStrictEqual(names(usualBasket(db, 1, { today: TODAY })), ['Leite']);
+  assert.deepStrictEqual(names(usualBasket(db, 1, { today: TODAY })).sort(), ['Azeite', 'Leite']);
+  assert.deepStrictEqual(names(usualBasket(db, 1, { today: TODAY, days: 90 })), ['Leite'], 'a window can still be asked for');
   assert.deepStrictEqual(names(usualBasket(db, 2, { today: TODAY })), ['Café']);
 });
 
@@ -79,21 +80,23 @@ test('target price: the cheapest ever (yours, or a verified community price by c
   assert.deepStrictEqual(azeite.target, { price_cents: 649, source: 'community', chain: 'Recheio' }, 'no store, person or day');
   assert.strictEqual(azeite.diff_cents, 50);
   assert.deepStrictEqual(basketTotals(items), { items: 2, recent_cents: 804, target_cents: 738, diff_cents: 66, at_target: 0 });
+  assert.deepStrictEqual(azeite.chains.map((c) => [c.chain, c.price_cents, c.mine]), [['Recheio', 649, 0], ['Lidl', 699, 1]], 'latest price at each chain, cheapest first');
+  assert.deepStrictEqual(leite.chains.map((c) => [c.chain, c.price_cents]), [['Lidl', 105], ['Recheio', 89]].sort((a, b) => a[1] - b[1]), 'Rui\u2019s unverified 0,50 € is not used');
   const api = await (await get('/api/basket', { headers: { 'Tailscale-User-Login': 'a@x' } })).json();
   assert.strictEqual(api.totals.diff_cents, 66);
 });
 
-test('recurring spend: each item\'s total, average and last price in 90 days; most bought first; pace per month', async (t) => {
+test('recurring spend: each item\'s total and average in 90 days (times bought: ever); most bought first; pace per month', async (t) => {
   const { basketSpend } = require('../src/basket');
   const { db } = await setup(t);
   let n = 0;
   const buyAt = (ean, day, cents) => db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, 1, ?, 's', ?, ?)").run(`sp-${++n}-xxxxxxxx`, ean, cents, day);
-  buyAt('1000000000001', '2026-08-01', 500);                                                   // Leite: older than 90 days, not counted
+  buyAt('1000000000001', '2026-08-01', 500);                                                   // Leite: older than 90 days: counts as bought, not as spend
   buyAt('1000000000001', '2026-10-01', 95); buyAt('1000000000001', '2026-11-01', 99); buyAt('1000000000001', '2026-12-01', 105);
   buyAt('1000000000003', '2026-11-10', 699); buyAt('1000000000003', '2026-12-02', 749);       // Azeite ×2
   const items = usualBasket(db, 1, { today: TODAY });
   assert.deepStrictEqual(items.map((i) => [i.name, i.times, i.spent_cents, i.avg_cents, i.last_cents]),
-    [['Leite', 3, 299, 100, 105], ['Azeite', 2, 1448, 724, 749]]);
+    [['Leite', 4, 299, 100, 105], ['Azeite', 2, 1448, 724, 749]]);
   assert.deepStrictEqual(basketSpend(items), { days: 90, spent_cents: 1747, per_month_cents: 582 });
   assert.deepStrictEqual(basketSpend([]), { days: 90, spent_cents: 0, per_month_cents: 0 });
 });

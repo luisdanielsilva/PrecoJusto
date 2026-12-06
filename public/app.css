@@ -309,3 +309,4 @@ ol.basket-items { padding-left: 0; list-style: none; }
 .visit-total { font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scan .read-receipt { text-align: center; }
 .receipt-hint { text-align: center; margin: 0; }
+.chain-prices { color: var(--fg); }
