@@ -1,4 +1,5 @@
 import { api, ApiError } from '../api.mjs';
+import { fitToScreen } from '../fit.mjs';
 import { normalise } from '../barcode.mjs';
 import { startScanner, cameraErrorMessage } from '../scanner.mjs';
 import { go } from '../app.mjs';
@@ -40,9 +41,7 @@ export function scanView(el) {
       </form>
     </section>`;
   // Camera, message and the three buttons fill exactly the screen between the header and the tab bar: no scrolling.
-  const fit = el.querySelector('.scan-fit');
-  const top = fit.getBoundingClientRect().top + window.scrollY;
-  fit.style.height = `calc(100dvh - ${Math.round(top)}px - var(--nav-h) - env(safe-area-inset-bottom) - 12px)`;
+  fitToScreen(el.querySelector('.scan-fit'));
   nearBanner(el, { append: true }).catch(() => {});
   const msg = el.querySelector('.scan-msg');
   const codeLine = el.querySelector('.scan-code');

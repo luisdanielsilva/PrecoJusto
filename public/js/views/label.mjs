@@ -7,6 +7,7 @@ import { capturePhoto } from '../photo-capture.mjs';
 import { decodeImage } from '../scanner.mjs';
 import { normalise } from '../barcode.mjs';
 import { esc } from './product.mjs';
+import { fitToScreen } from '../fit.mjs';
 import { formatPrice } from '../format.mjs';
 
 // The photo and what was read, handed to the price form (same page, so it stays in memory).
@@ -25,9 +26,11 @@ async function serverRead(blob) {
 }
 
 export async function labelView(el) {
-  el.innerHTML = `<section class="card label-scan"><h2>Fotografar etiqueta</h2>
-    <p class="muted">Fotografa a etiqueta da prateleira inteira, com o código de barras e o preço bem visíveis.</p>
+  el.innerHTML = `<section class="card label-scan label-fit"><h2>Fotografar etiqueta</h2>
+    <p class="small">Fotografa a etiqueta inteira, com o código de barras e o preço bem visíveis.</p>
+    <p class="muted small label-why">Usamos o que a etiqueta diz para completar os produtos que adicionaste: nome, preço e tamanho (unidades, litros ou quilos).</p>
     <div class="photo-slot"></div><p class="read-msg" aria-live="polite"></p><div class="after"></div></section>`;
+  fitToScreen(el.querySelector('.label-fit'));
   const slot = el.querySelector('.photo-slot');
   const msg = el.querySelector('.read-msg');
   const after = el.querySelector('.after');
@@ -47,7 +50,8 @@ export async function labelView(el) {
   }
   slot.innerHTML = '';
   msg.innerHTML = `Código <strong>${esc(ean)}</strong>${price ? ` · preço ${formatPrice(price)}` : ''}`;
-  try { await api('scan', { method: 'POST', body: { code: ean } }); } catch (err) {
+  const label = server && (server.name || server.quantity) ? { name: server.name, quantity: server.quantity } : undefined;
+  try { await api('scan', { method: 'POST', body: { code: ean, label } }); } catch (err) {
     if (err instanceof ApiError && err.status === 400) { msg.innerHTML = `<span class="error">${esc(err.message)}</span>`; return; }
   }
   handoff = { ean, blob, price_cents: price, reader: server ? server.reader : 'offline' };

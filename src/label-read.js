@@ -59,10 +59,14 @@ const ScanSchema = z.object({
   readable: z.boolean(),
   ean: z.string().nullable(),
   price_cents: z.number().int().nullable(),
+  name: z.string().nullable(),
+  quantity: z.string().nullable(),
 });
 const SCAN_INSTRUCTIONS = `This is a photo of a price label on a Portuguese supermarket shelf. Return:
 - ean: the product's barcode number printed on the label (the digits under the barcode, usually 13 or 8 digits), digits only, or null;
 - price_cents: the main selling price in euro cents (e.g. "1,29 €" → 129), or null;
+- name: the product name as printed on the label (brand included if shown), or null;
+- quantity: the package size as printed (e.g. "1 L", "500 g", "6 x 33 cl", "10 un"), or null;
 - readable: false if you can read neither.
 The main selling price is the large price for one unit. Ignore the price per kg/litre, any "antes"/old price, and loyalty-card
 or "leve 2" multi-buy prices unless they are the only price shown. Never guess digits: if unsure of the barcode, null.`;
@@ -86,7 +90,8 @@ async function readLabelImage(db, jpeg, { client, capUsd = capFromEnv(), now = n
   const { normalise } = require('./barcode');
   const code = r && r.ean ? normalise(r.ean) : null; // a misread digit fails the check digit and is dropped
   const price = r && Number.isInteger(r.price_cents) && r.price_cents > 0 && r.price_cents <= 50000 ? r.price_cents : null;
-  return { ok: true, reader: 'on', ean: code && code.ok ? code.ean : null, price_cents: price };
+  const text = (v, max) => (r && typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, max) : null);
+  return { ok: true, reader: 'on', ean: code && code.ok ? code.ean : null, price_cents: price, name: text(r && r.name, 120), quantity: text(r && r.quantity, 30) };
 }
 
 // The job: every label photo not read yet (oldest first), within the monthly cap.
