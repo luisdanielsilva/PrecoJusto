@@ -4,7 +4,8 @@ const { startApp } = require('./helpers');
 const { setBasketItem } = require('../src/basket');
 const { basketHere } = require('../src/basket-here');
 
-const T = '2026-12-04';
+const { todayLisbon } = require('../public/js/format.mjs');
+const T = todayLisbon(); // the route uses the real today: online prices count only from today or yesterday
 test('cheaper here vs cheaper elsewhere, biggest gaps first; equal or one-chain items left out', async (t) => {
   const { db, get } = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
   const P = [['1000000000001', 'Leite', 89, 99], ['1000000000002', 'Pão', 129, 119], ['1000000000003', 'Azeite', 749, 829],

@@ -7,7 +7,8 @@ import { storePicker, rememberStore } from '../store-picker.mjs';
 import { savePurchase } from '../outbox.mjs';
 import { prefillFor } from '../prefill.mjs';
 import { capturePhoto, uploadPhoto } from '../photo-capture.mjs';
-import { readPosition, locationBlocked, forgetRefusal, locationExplained, markExplained, nearestStore } from '../geo.mjs';
+import { readPosition, locationBlocked, forgetRefusal, locationExplained, markExplained } from '../geo.mjs';
+import { loadHere, saveHere, decideStore, chooseHere, PRECISE_M, NEAR_M } from '../here.mjs';
 
 export function newClientId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -56,7 +57,10 @@ export async function priceView(el, ean) {
   let store = null;
   const slot = form.querySelector('.store-slot');
   slot.addEventListener('change', () => { msg.hidden = true; });
-  const storeReady = storePicker(slot, { preselect: fix && fix.ean === ean ? fix.store_id : undefined }).then((s) => { store = s; return s; });
+  // The store you're in (here.mjs) comes first; the server's "last store in 3 hours" only when the phone knows nothing.
+  const here = fix ? null : loadHere();
+  const storeReady = storePicker(slot, { preselect: fix && fix.ean === ean ? fix.store_id : here?.store_id, noDefault: Boolean(here) })
+    .then((s) => { store = s; return s; });
   storeReady
     .catch(() => { form.querySelector('.store-slot').innerHTML = '<p class="error">Não foi possível carregar as lojas.</p>'; });
 
@@ -99,19 +103,39 @@ export async function priceView(el, ean) {
   form.querySelector('.store-slot').addEventListener('change', applyPrefill);
   storeReady.then(applyPrefill).catch(() => {});
 
-  // Nearest store within 200 m, worked out here on the phone (#49). Nothing about the position is sent anywhere.
+  // The store for this price, worked out here on the phone (#49; here.mjs): the same store while you stay put, the
+  // nearest one when you've moved. Nothing about the position is sent anywhere.
   const nearNote = form.querySelector('.near-note');
-  const useNearest = (pos, picker) => {
-    const near = nearestStore(picker.stores, pos, 200);
-    if (!near) return false;
-    picker.set(near.store.id);
-    nearStoreId = near.store.id;
-    applyPrefill();
+  const showNote = (html) => {
     nearNote.hidden = false;
-    nearNote.innerHTML = `Estás no ${esc(near.store.name)}? <button type="button" class="link change-store">Mudar</button>`;
-    nearNote.querySelector('.change-store').addEventListener('click', () => { nearNote.hidden = true; form.querySelector('.store-button').click(); });
-    return true;
+    nearNote.innerHTML = html;
+    nearNote.querySelector('.change-store')?.addEventListener('click', () => { nearNote.hidden = true; form.querySelector('.store-button').click(); });
   };
+  const precise = (pos) => pos && (pos.accuracy == null || pos.accuracy <= PRECISE_M);
+  const applyDecision = (pos, picker) => {
+    const d = decideStore({ here: loadHere(), pos, stores: picker.stores });
+    if (d.here) saveHere(d.here);
+    nearStoreId = null;
+    if (d.store_id) {
+      picker.set(d.store_id);
+      if (precise(pos)) nearStoreId = d.store_id;
+      const s = picker.stores.find((x) => x.id === d.store_id);
+      showNote(`Estás no ${esc(s ? s.name : 'mesmo sítio')}? <button type="button" class="link change-store">Mudar</button>`);
+    } else if (d.source === 'none' || d.source === 'kept') {
+      picker.clear();
+      showNote(`Não conhecemos nenhuma loja a menos de ${NEAR_M} m. <button type="button" class="link change-store">Escolher a loja</button>`);
+    } else if (d.source === 'imprecise') {
+      picker.clear();
+      showNote(`A localização do telemóvel é só aproximada (±${Math.round(pos.accuracy)} m): não chega para saber a loja. Para a loja aparecer sozinha, no iPhone: Definições → Privacidade e segurança → Serviços de localização → Sites do Safari → Localização exata. <button type="button" class="link change-store">Escolher a loja</button>`);
+    }
+    applyPrefill();
+    return d;
+  };
+  // Picked by hand: that store stays for the next prices too, until you move away.
+  slot.addEventListener('change', async () => {
+    nearNote.hidden = true;
+    chooseHere(store.value(), await position.catch(() => null));
+  });
   // No position (not now, refused before, no fix): a button to try again. Tapping it asks the phone afresh, so an
   // earlier "Don't Allow" is never final; if the phone still says no, say where to turn location on.
   const offerRetry = (text = '', button = true) => {
@@ -133,13 +157,13 @@ export async function priceView(el, ean) {
           : 'Não foi possível saber onde estás.');
         return;
       }
-      if (!useNearest(pos, picker)) offerRetry('Não há nenhuma loja a menos de 200 m.', false);
+      applyDecision(pos, picker);
     });
   };
   Promise.all([position, storeReady]).then(([pos, picker]) => {
-    if (!picker || fix || !('geolocation' in navigator)) return;
-    if (pos) useNearest(pos, picker);
-    else offerRetry();
+    if (!picker || fix) return;
+    const d = applyDecision(pos, picker);
+    if (d.source === 'unknown' && 'geolocation' in navigator) offerRetry();
   }).catch(() => {});
 
   let photo = null;

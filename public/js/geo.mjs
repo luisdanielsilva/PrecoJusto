@@ -53,21 +53,22 @@ export async function locationBlocked() {
 export function forgetRefusal() { try { localStorage.removeItem(REFUSED); } catch { /* private mode */ } }
 
 // Only when the person already said yes before: never shows the iPhone's question by itself.
-export async function positionIfAllowed() {
+export async function positionIfAllowed({ maxAgeMs } = {}) {
   if (!locationExplained() || await locationBlocked()) return null;
   if ((await permissionState()) === 'prompt') return null; // would show the iPhone's question
-  return readPosition({ timeoutMs: 8000 });
+  return readPosition({ timeoutMs: 8000, maxAgeMs });
 }
 
 // → {lat, lon, accuracy} or null (refused, unavailable, or no answer within 10 s). Never throws.
 // Callers check locationBlocked() first; a refusal here is remembered for phones that can't tell us later.
-export function readPosition({ timeoutMs = 10000 } = {}) {
+// maxAgeMs 0 = a fresh fix only (on opening the app: the phone's last fix may be from home or the last shop).
+export function readPosition({ timeoutMs = 10000, maxAgeMs = 60000 } = {}) {
   if (!('geolocation' in navigator)) return Promise.resolve(null);
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),
       (err) => { if (err && err.code === 1) set(REFUSED, '1'); resolve(null); },
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: maxAgeMs ?? 60000 },
     );
   });
 }

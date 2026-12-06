@@ -12,7 +12,11 @@ const CHAINS = [
   ['Minipreço', /^minipre[çc]o(?![\p{L}\p{N}])/iu],
   ['E.Leclerc', /^e\.?\s?leclerc(?![\p{L}\p{N}])/iu],
   ['Froiz', /^froiz(?![\p{L}\p{N}])/iu],
+  // Cash & carry: open to anyone with a card, and people do their shopping there.
+  ['Recheio', /^recheio(?![\p{L}\p{N}])/iu],
+  ['Makro', /^makro(?![\p{L}\p{N}])/iu],
 ];
+const WHOLESALE = new Set(['Recheio', 'Makro']);
 
 // Shops tagged as supermarket/convenience that don't sell groceries in the usual sense.
 const NOT_GROCERY = /^(bp|shell|galp|repsol|cepsa|prio|darty|worten)(?![\p{L}\p{N}])/iu;
@@ -34,7 +38,7 @@ function overpassError(text) {
 
 function overpassQuery([s, w, n, e] = BRAGA_BBOX) {
   const box = `${s},${w},${n},${e}`;
-  return `[out:json][timeout:25];(nwr["shop"="supermarket"](${box});nwr["shop"="convenience"]["brand"](${box}););out center tags;`;
+  return `[out:json][timeout:25];(nwr["shop"="supermarket"](${box});nwr["shop"="convenience"]["brand"](${box});nwr["shop"="wholesale"]["brand"~"^(Recheio|Makro)$",i](${box}););out center tags;`;
 }
 
 function chainFor(tags = {}) {
@@ -57,6 +61,7 @@ function parseOverpass(json) {
     const chain = chainFor(tags);
     if (!chain) continue;
     if (tags.shop === 'convenience' && chain === 'other') continue;
+    if (tags.shop === 'wholesale' && !WHOLESALE.has(chain)) continue; // only the food cash & carries
     const lat = el.lat ?? el.center?.lat;
     const lon = el.lon ?? el.center?.lon;
     if (lat == null || lon == null) continue;

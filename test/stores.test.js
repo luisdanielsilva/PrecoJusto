@@ -107,3 +107,13 @@ test('an Overpass error page (status 200, HTML) reports the error line, not the 
   const fetchImpl = async () => ({ ok: true, status: 200, text: async () => page });
   await assert.rejects(fetchOverpass({ servers: ['a'], fetchImpl }), /a: HTTP 200: runtime error: open64: 2 No such file or directory\n?/);
 });
+
+test('Recheio and Makro (food cash & carries) are stores; other wholesalers are not', () => {
+  assert.strictEqual(chainFor({ brand: 'Recheio', name: 'Recheio' }), 'Recheio');
+  assert.strictEqual(chainFor({ brand: 'Makro' }), 'Makro');
+  const rows = parseOverpass({ elements: [
+    { type: 'way', id: 766642511, center: { lat: 41.56, lon: -8.40 }, tags: { shop: 'wholesale', brand: 'Recheio', name: 'Recheio', 'addr:city': 'Braga' } },
+    { type: 'way', id: 1, center: { lat: 41.56, lon: -8.40 }, tags: { shop: 'wholesale', name: 'Armazém de Tintas' } },
+  ] });
+  assert.deepStrictEqual(rows.map((r) => [r.id, r.chain]), [['way/766642511', 'Recheio']]);
+});
