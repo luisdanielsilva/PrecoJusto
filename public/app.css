@@ -264,7 +264,7 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px s
 /* full statistics (Contribuidores de topo) */
 .stats-page .good { color: var(--brand); font-weight: 600; }
 .stats-page .bad { color: var(--danger, #b3261e); font-weight: 600; }
-.stats-page .best-mark, .per-unit .best-mark { display: inline-block; font-size: .7rem; font-weight: 600; color: var(--brand-fg); background: var(--brand); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
+.stats-page .best-mark { display: inline-block; font-size: .7rem; font-weight: 600; color: var(--brand-fg); background: var(--brand); border-radius: 6px; padding: 1px 6px; vertical-align: 1px; }
 .stats-page .rows li { gap: 10px; }
 .stats-page .diff { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .trend-line { display: block; width: 100%; height: auto; margin: 6px 0; }
@@ -288,7 +288,6 @@ textarea { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px s
 .flag { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgb(127 127 127 / .1); font-size: .92rem; }
 .flag.good { background: rgb(46 160 90 / .13); }
 .flag.bad { background: rgb(210 60 50 / .12); }
-.per-unit li.self { font-weight: 600; }
 
 /* O meu cabaz: totals and target badges */
 .basket-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; }
