@@ -5,7 +5,7 @@ import { formatPrice } from './format.mjs';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export async function nearBanner(container) {
+export async function nearBanner(container, { append = false } = {}) {
   const pos = await positionIfAllowed();
   if (!pos) return;
   let stores;
@@ -30,5 +30,5 @@ export async function nearBanner(container) {
       <p class="muted small">Preços online de hoje ou ontem; confirma na prateleira.</p>
     </div>`;
   banner.querySelector('.banner-head').addEventListener('click', () => { const b = banner.querySelector('.banner-body'); b.hidden = !b.hidden; });
-  if (container.isConnected) container.prepend(banner);
+  if (container.isConnected) container[append ? 'append' : 'prepend'](banner); // below the scan screen, so it never pushes the camera down
 }
