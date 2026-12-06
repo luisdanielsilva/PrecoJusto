@@ -22,12 +22,16 @@ export async function openCode(code, showError) {
 export function scanView(el) {
   el.innerHTML = `
     <section class="scan">
-      <div class="viewfinder"><video playsinline muted></video><div class="aim"><i class="laser" hidden></i></div></div>
-      <p class="scan-msg muted" role="status">A abrir a câmara…</p>
-      <p class="scan-code" aria-live="polite" hidden></p>
-      <button type="button" class="secondary type-code">Escrever código</button>
-      <a class="btn secondary read-label" href="#/etiqueta">🏷️ Fotografar etiqueta</a>
-      <a class="btn secondary read-receipt" href="#/ler-talao">🧾 Ler talão</a>
+      <div class="scan-fit">
+        <div class="viewfinder"><video playsinline muted></video><div class="aim"><i class="laser" hidden></i></div></div>
+        <p class="scan-msg muted" role="status">A abrir a câmara…</p>
+        <p class="scan-code" aria-live="polite" hidden></p>
+        <button type="button" class="secondary type-code">Escrever código</button>
+        <div class="scan-row">
+          <a class="btn secondary read-label" href="#/etiqueta">🏷️ Fotografar etiqueta</a>
+          <a class="btn secondary read-receipt" href="#/ler-talao">🧾 Ler talão</a>
+        </div>
+      </div>
       <p class="muted small receipt-hint">A etiqueta da prateleira tem o código e o preço: uma foto chega. O talão junta de uma vez os produtos e os preços que pagaste.</p>
       <form class="manual" hidden>
         <label for="manual-code">Código de barras</label>
@@ -35,7 +39,11 @@ export function scanView(el) {
         <button type="submit">Abrir produto</button>
       </form>
     </section>`;
-  nearBanner(el).catch(() => {});
+  // Camera, message and the three buttons fill exactly the screen between the header and the tab bar: no scrolling.
+  const fit = el.querySelector('.scan-fit');
+  const top = fit.getBoundingClientRect().top + window.scrollY;
+  fit.style.height = `calc(100dvh - ${Math.round(top)}px - var(--nav-h) - env(safe-area-inset-bottom) - 12px)`;
+  nearBanner(el, { append: true }).catch(() => {});
   const msg = el.querySelector('.scan-msg');
   const codeLine = el.querySelector('.scan-code');
   const laser = el.querySelector('.laser');
