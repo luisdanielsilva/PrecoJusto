@@ -93,10 +93,18 @@ function visitBlock(g, me) {
   const box = document.createElement('div');
   box.className = 'visit';
   const n = g.items.length;
-  box.innerHTML = `<div class="visit-head"><div><strong>${esc(g.store_name)}</strong>${g.store_address ? ` <span class="muted small">${esc(g.store_address)}</span>` : ''}<br>
-    <span class="muted small">${formatDay(g.day)} · ${n} ${n === 1 ? 'produto' : 'produtos'}</span></div><strong class="visit-total">${formatPrice(g.total_cents)}</strong></div>`;
+  // Closed by default: the shop, day, number of products and total. A tap opens the products underneath.
+  box.innerHTML = `<button type="button" class="visit-head" aria-expanded="false"><span class="visit-what"><strong>${esc(g.store_name)}</strong>${g.store_address ? ` <span class="muted small">${esc(g.store_address)}</span>` : ''}<br>
+    <span class="muted small">${formatDay(g.day)} · ${n} ${n === 1 ? 'produto' : 'produtos'}</span></span><span class="visit-right"><strong class="visit-total">${formatPrice(g.total_cents)}</strong><span class="chev" aria-hidden="true">›</span></span></button>`;
   const ul = document.createElement('ul');
   ul.className = 'rows purchases';
+  ul.hidden = true;
+  const head = box.querySelector('.visit-head');
+  head.addEventListener('click', () => {
+    ul.hidden = !ul.hidden;
+    head.setAttribute('aria-expanded', String(!ul.hidden));
+    box.classList.toggle('open', !ul.hidden);
+  });
   ul.append(...g.items.map((p) => purchaseRow(p, me)));
   box.append(ul);
   return box;
