@@ -55,10 +55,17 @@ dialog .names { display: grid; gap: 10px; margin-top: 12px; }
 
 /* scan screen */
 .scan { display: grid; gap: 12px; }
-.viewfinder { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+/* Tall: the camera fills the screen down to the message (header, message, button and bottom bar take about 330 px). */
+.viewfinder { position: relative; border-radius: 16px; overflow: hidden; background: #000; height: max(260px, calc(100dvh - 340px)); max-height: 620px; }
 .viewfinder video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.viewfinder .aim { position: absolute; left: 12%; right: 12%; top: 38%; bottom: 38%; border: 3px solid rgb(255 255 255 / .85); border-radius: 10px; box-shadow: 0 0 0 999px rgb(0 0 0 / .25); }
-.scan-msg { margin: 0; min-height: 2.8em; }
+.viewfinder .aim { position: absolute; left: 10%; right: 10%; top: 36%; bottom: 36%; border: 3px solid rgb(255 255 255 / .85); border-radius: 10px; box-shadow: 0 0 0 999px rgb(0 0 0 / .25); }
+.viewfinder .laser { position: absolute; left: 4%; right: 4%; top: 0; height: 2px; background: #ff2a2a; box-shadow: 0 0 8px 2px rgb(255 42 42 / .7); animation: laser 1.8s ease-in-out infinite alternate; }
+.viewfinder .laser.hit { background: #2ecc71; box-shadow: 0 0 10px 3px rgb(46 204 113 / .8); animation-play-state: paused; }
+@keyframes laser { from { top: 4%; } to { top: calc(96% - 2px); } }
+@media (prefers-reduced-motion: reduce) { .viewfinder .laser { animation: none; top: 50%; } }
+.scan-msg { margin: 0; text-align: center; }
+.scan-code { margin: -4px 0 0; text-align: center; font-size: 1.35rem; font-weight: 600; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.scan .type-code { margin-top: 10px; }
 .error { color: var(--danger) !important; }
 .manual { display: grid; gap: 8px; }
 .manual label { font-weight: 600; }
