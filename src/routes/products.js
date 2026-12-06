@@ -25,6 +25,15 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     if (!v.ok) return res.status(400).json({ error: v.reason, message: v.message });
     const created = insert.run(v.ean).changes === 1;
     const product = byEan.get(v.ean);
+    // From a shelf-label photo: the name and size printed on the label complete a product we know nothing about.
+    // Only empty fields are filled, and the name stays open to Open Food Facts' (better) one.
+    const hint = req.body && req.body.label;
+    if (hint && typeof hint === 'object') {
+      const text = (x, max) => (typeof x === 'string' && x.trim().length >= 2 ? x.trim().replace(/\s+/g, ' ').slice(0, max) : null);
+      db.prepare('UPDATE products SET name = COALESCE(name, ?), quantity = COALESCE(quantity, ?) WHERE ean = ?')
+        .run(text(hint.name, 120), text(hint.quantity, 30), v.ean);
+      Object.assign(product, byEan.get(v.ean));
+    }
     if (created) events.emit('product:created', product);
     if (needsLookup(product)) events.emit('product:lookup', v.ean);
     // Open Prices takes 15-20 s: start now, so "Preço online" is ready when the product page opens. It's only the

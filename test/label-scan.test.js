@@ -19,8 +19,25 @@ test('reader on: barcode (check digit verified) and price; a misread barcode is 
   t.after(() => { delete process.env.CLAUDE_MONTHLY_CAP_USD; });
   const ctx = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
   ctx.app.locals.receiptClient = fake({ readable: true, ean: '5601312078753', price_cents: 85 });
-  assert.deepStrictEqual(await (await post(ctx)).json(), { ok: true, reader: 'on', ean: '5601312078753', price_cents: 85 });
+  assert.deepStrictEqual(await (await post(ctx)).json(), { ok: true, reader: 'on', ean: '5601312078753', price_cents: 85, name: null, quantity: null });
   ctx.app.locals.receiptClient = fake({ readable: true, ean: '5601312078754', price_cents: 85 });
-  assert.deepStrictEqual(await (await post(ctx)).json(), { ok: true, reader: 'on', ean: null, price_cents: 85 }, 'bad check digit');
+  assert.deepStrictEqual(await (await post(ctx)).json(), { ok: true, reader: 'on', ean: null, price_cents: 85, name: null, quantity: null }, 'bad check digit');
   assert.ok(ctx.db.prepare('SELECT COUNT(*) FROM api_spend').pluck().get() >= 1, 'the spend counts against the monthly cap');
+});
+
+test('the name and size printed on the label complete a new product; they never replace what is known', async (t) => {
+  process.env.CLAUDE_MONTHLY_CAP_USD = '5';
+  t.after(() => { delete process.env.CLAUDE_MONTHLY_CAP_USD; });
+  const ctx = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
+  ctx.app.locals.receiptClient = fake({ readable: true, ean: '5601312078753', price_cents: 85, name: '  Leite  Meio Gordo ', quantity: '1 L' });
+  const r = await (await post(ctx)).json();
+  assert.deepStrictEqual([r.name, r.quantity], ['Leite Meio Gordo', '1 L']);
+  const A = { headers: { 'Tailscale-User-Login': 'a@x' } };
+  const s = await (await ctx.post('/api/scan', { code: r.ean, label: { name: r.name, quantity: r.quantity } }, A)).json();
+  assert.deepStrictEqual([s.product.name, s.product.quantity], ['Leite Meio Gordo', '1 L']);
+  const p = ctx.db.prepare('SELECT name_source FROM products WHERE ean = ?').get(r.ean);
+  assert.strictEqual(p.name_source, null, 'Open Food Facts may still give a better name');
+  await ctx.post('/api/scan', { code: r.ean, label: { name: 'Outro nome', quantity: '2 L' } }, A);
+  const q = ctx.db.prepare('SELECT name, quantity FROM products WHERE ean = ?').get(r.ean);
+  assert.deepStrictEqual([q.name, q.quantity], ['Leite Meio Gordo', '1 L']);
 });
