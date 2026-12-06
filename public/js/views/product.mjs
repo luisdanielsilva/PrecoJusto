@@ -72,6 +72,23 @@ function statsBlock(purchases, q) {
   </div>`;
 }
 
+// "Preço online" from Open Prices: what people recorded in shops (Portugal first), the latest per shop.
+async function openPricesBlock(box, ean, q) {
+  box.innerHTML = '<h3 class="section">Preço online</h3><p class="muted small">A procurar no Open Prices… (pode demorar uns segundos)</p>';
+  let r;
+  try { r = await api(`product/${encodeURIComponent(ean)}/open-prices`, { timeoutMs: 45000 }); } catch (err) {
+    if (box.isConnected) box.innerHTML = `<h3 class="section">Preço online</h3><p class="muted small">${err instanceof ApiError ? esc(err.message) : 'Sem rede.'}</p>`;
+    return;
+  }
+  if (!box.isConnected) return;
+  const place = (i) => [i.chain !== 'other' ? i.chain : i.store, i.city, i.country && i.country !== 'PT' ? i.country : null].filter(Boolean).map(esc).join(' · ');
+  box.innerHTML = `<h3 class="section">Preço online · Open Prices</h3>
+    ${r.items.length ? `<ul class="rows open-prices-list">${r.items.map((i) => `<li><span>${place(i)}<br><span class="muted small">${formatDay(i.day)}${i.promo ? ' · <span class="promo">promoção</span>' : ''}</span></span>
+      <span class="price-cell"><strong>${formatPrice(i.price_cents)}</strong>${per(i.price_cents, q) ? `<span class="unit">${per(i.price_cents, q)}</span>` : ''}</span></li>`).join('')}</ul>
+      <p class="muted small">Preços registados por pessoas nas lojas, no <a href="https://prices.openfoodfacts.org/app/products/${encodeURIComponent(ean)}" target="_blank" rel="noopener">Open Prices</a> (Open Food Facts, ODbL). Confirma na prateleira.</p>`
+      : `<p class="muted small">Ainda ninguém registou um preço deste produto no <a href="https://prices.openfoodfacts.org/" target="_blank" rel="noopener">Open Prices</a>, a base de dados aberta de preços.</p>`}`;
+}
+
 // Products like this one you bought (same group or brand), by price per kg / litre: is this size or pack a good buy?
 async function similarBlock(box, product, q, mine) {
   if (!q || !box) return;
@@ -161,6 +178,7 @@ export async function productView(el, ean) {
       <button type="button" class="save-price">Guardar preço</button>
       <a class="share-deal small" href="#/promocao/${encodeURIComponent(ean)}">Viste uma promoção? Partilha-a</a>
       ${links.length ? `<h3 class="section">Preço online</h3><ul class="rows links">${links.map((l) => linkRow(l, matcherEnabled, gaveUp, online)).join('')}</ul>` : ''}
+      <div class="open-prices"></div>
       <div class="community"></div>
       <div class="full-stats"></div>
       ${mine.length ? `<h3 class="section">${mine.length === 1 ? 'Já compraste este produto' : `Já compraste este produto ${mine.length} vezes`}</h3>` : ''}
@@ -180,6 +198,7 @@ export async function productView(el, ean) {
     };
     drawChart();
     similarBlock(card.querySelector('.similar'), { ...p, ean }, q, mine);
+    if (!offline) openPricesBlock(card.querySelector('.open-prices'), ean, q);
     // Contribuidores de topo and admins: the full statistics for this product.
     if (state.user && ['top', 'admin', 'household'].includes(state.user.level)) productStatsBlock(card.querySelector('.full-stats'), ean);
     api(`product/${encodeURIComponent(ean)}/community`).then((c) => {

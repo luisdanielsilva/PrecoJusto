@@ -27,6 +27,10 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     const product = byEan.get(v.ean);
     if (created) events.emit('product:created', product);
     if (needsLookup(product)) events.emit('product:lookup', v.ean);
+    // Open Prices takes 15-20 s: start now, so "Preço online" is ready when the product page opens.
+    if (req.app.locals.openPricesFetch || !req.app.locals.noOpenPrices) {
+      require('../open-prices').prefetchOpenPrices(db, v.ean, { fetchImpl: req.app.locals.openPricesFetch || fetch });
+    }
     res.status(created ? 201 : 200).json({ created, format: v.format, product: productJson(product) });
   });
 
@@ -109,6 +113,19 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     if (!product || !product.photo_path) return res.status(404).json({ error: 'not_found' });
     res.set('Cache-Control', 'private, max-age=86400').type('image/jpeg')
       .sendFile(path.join(req.app.locals.photoDir || PHOTO_DIR, 'products', path.basename(product.photo_path)));
+  });
+
+  // Prices from Open Prices (the open database of shop prices), by barcode.
+  r.get('/product/:ean/open-prices', async (req, res) => {
+    const { normalise } = require('../barcode');
+    const v = normalise(req.params.ean);
+    if (!v.ok) return res.status(400).json({ error: 'bad_code', message: v.message });
+    const fetchImpl = req.app.locals.openPricesFetch || fetch;
+    try {
+      res.json(await require('../open-prices').openPrices(v.ean, { db, fetchImpl }));
+    } catch {
+      res.status(502).json({ error: 'open_prices_down', message: 'O Open Prices não respondeu. Tenta mais tarde.' });
+    }
   });
 
   // Products like this one that YOU bought (same Open Food Facts group, or the same brand when there's no group),
