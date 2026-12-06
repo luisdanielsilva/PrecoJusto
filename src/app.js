@@ -22,7 +22,7 @@ const { attachChainLinks } = require('./chain-links');
 const { internalRoutes } = require('./internal');
 const { attachMatcherTrigger } = require('./matcher/trigger');
 
-function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {}, auth = {}, publicMode = false } = {}) {
+function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false, off = {}, internalToken = null, chains, matcher = {}, auth = {}, publicMode = false, telegram = {} } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Behind nginx (Part 2) the visitor's IP is in X-Forwarded-For; only the local proxy is trusted to set it.
@@ -41,6 +41,8 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
   if (db) attachChainLinks(events, db, chains);
   if (db && off.enabled !== false) attachOff(events, db, off);
   if (db) attachMatcherTrigger(events, matcher);
+  // New products → a Telegram message to the owner (off without TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID).
+  if (db && telegram !== false) require('./telegram').attachTelegram(events, db, telegram);
 
   app.get('/health', (req, res) => {
     res.json({ ok: true, version, time: new Date().toISOString(), public: publicMode });
