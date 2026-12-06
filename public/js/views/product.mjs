@@ -1,6 +1,7 @@
 import { api, ApiError } from '../api.mjs';
 import { go, state, toast } from '../app.mjs';
 import { formatPrice, formatDay, todayLisbon } from '../format.mjs';
+import { needsFallback } from '../price-sources.mjs';
 import { paidStats, trend } from '../stats.mjs';
 import { chartModel, renderChart } from '../chart.mjs';
 import { productStatsBlock } from './stats.mjs';
@@ -89,24 +90,6 @@ async function openPricesBlock(box, ean, q) {
       : `<p class="muted small">Ainda ninguém registou um preço deste produto no <a href="https://prices.openfoodfacts.org/" target="_blank" rel="noopener">Open Prices</a>, a base de dados aberta de preços.</p>`}`;
 }
 
-// Products like this one you bought (same group or brand), by price per kg / litre: is this size or pack a good buy?
-async function similarBlock(box, product, q, mine) {
-  if (!q || !box) return;
-  let r;
-  try { r = await api(`product/${encodeURIComponent(product.ean)}/similar`); } catch { return; }
-  const rows = r.items.map((x) => ({ ...x, u: unitPrice(x.price_cents, parseQuantity(x.quantity, x.name)) }))
-    .filter((x) => x.u && x.u.unit === q.kind);
-  if (!rows.length || !box.isConnected) return;
-  const self = mine[0] && unitPrice(mine[0].price_cents, q);
-  if (self) rows.push({ ean: product.ean, name: product.name, quantity: product.quantity, price_cents: mine[0].price_cents, store_name: mine[0].store_name, u: self, self: true });
-  rows.sort((a, b) => a.u.cents - b.u.cents);
-  const unit = { kg: 'kg', l: 'litro', un: 'unidade' }[q.kind];
-  box.innerHTML = `<h3 class="section">Por ${unit}${r.group ? ` · ${esc(r.group)}` : ''}</h3>
-    <ul class="rows per-unit">${rows.map((x, i) => `<li class="${x.self ? 'self' : ''}"><a class="what" href="#/p/${encodeURIComponent(x.ean)}"><span>${i === 0 ? '<span class="best-mark">mais barato</span> ' : ''}${x.self ? '<strong>Este</strong> · ' : ''}${esc(x.name || 'Produto')}${x.quantity ? ` <span class="muted">${esc(x.quantity)}</span>` : ''}<br>
-      <span class="muted small">${formatPrice(x.price_cents)} · ${esc(x.store_name)}</span></span></a><strong>${formatUnitPrice(x.u)}</strong></li>`).join('')}</ul>
-    <p class="muted small">O teu último preço de cada produto ${r.basis === 'category' ? 'deste grupo' : 'desta marca'}, a dividir pelo tamanho.</p>`;
-}
-
 function trendText(online, chain) {
   const t = trend(online, chain, todayLisbon());
   if (t.status === 'ok') {
@@ -184,7 +167,6 @@ export async function productView(el, ean) {
       ${mine.length ? `<h3 class="section">${mine.length === 1 ? 'Já compraste este produto' : `Já compraste este produto ${mine.length} vezes`}</h3>` : ''}
       ${historyFlag(mine)}
       ${statsBlock(mine.length ? mine : purchases, q)}
-      <div class="similar"></div>
       <div class="chart"></div>
       ${purchases.length ? `<h3 class="section">${onlyMine ? 'Os meus preços' : 'O que pagámos'}</h3><ul class="rows history">${purchases.map((x) => `
         <li><span>${formatDay(x.day)} · ${esc(x.store_name)}${onlyMine ? '' : ` · ${esc(x.user_name)}`}</span><span class="price-cell"><strong>${formatPrice(x.price_cents)}</strong>${per(x.price_cents, q) ? `<span class="unit">${per(x.price_cents, q)}</span>` : ''}</span></li>`).join('')}</ul>` : ''}
@@ -197,13 +179,16 @@ export async function productView(el, ean) {
       if (model) renderChart(chartEl, model);
     };
     drawChart();
-    similarBlock(card.querySelector('.similar'), { ...p, ean }, q, mine);
-    if (!offline) openPricesBlock(card.querySelector('.open-prices'), ean, q);
     // Contribuidores de topo and admins: the full statistics for this product.
     if (state.user && ['top', 'admin', 'household'].includes(state.user.level)) productStatsBlock(card.querySelector('.full-stats'), ean);
+    // Open Prices only as the fallback: when there's no other price for this product (decided once community is known).
+    const fallback = (community) => {
+      if (!offline && needsFallback({ purchases, links, community })) openPricesBlock(card.querySelector('.open-prices'), ean, q);
+    };
     api(`product/${encodeURIComponent(ean)}/community`).then((c) => {
       const box = card.querySelector('.community');
       if (!box) return;
+      fallback(c);
       if (c.series && c.series.length) drawChart(c.series, c.city);
       if (c.teaser) {
         box.innerHTML = c.teaser.prices ? `<h3 class="section">Preços da comunidade</h3><p class="muted small">${c.teaser.prices} preço(s) verificados em ${c.teaser.chains} cadeia(s). ${esc(c.message)}</p>` : '';
@@ -212,7 +197,7 @@ export async function productView(el, ean) {
           <li><span>${esc(x.chain)} <span class="muted small">· semana ${esc(x.latest.week.slice(-2))} · ${x.latest.n} preço(s)</span></span><strong>${formatPrice(x.latest.median_cents)}</strong></li>`).join('')}</ul>
           <p class="muted small">Mediana dos preços verificados (prateleira e talões) desta semana ou da última com dados.</p>`;
       }
-    }).catch(() => {});
+    }).catch(() => fallback(null));
     const img = card.querySelector('img.photo');
     if (img) img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'photo placeholder' })); });
     card.querySelector('.save-price').addEventListener('click', () => go(`#/preco/${encodeURIComponent(ean)}`));

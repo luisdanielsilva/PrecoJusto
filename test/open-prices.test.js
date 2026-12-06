@@ -58,3 +58,32 @@ test('a scan starts the search in the background; the product page reads the sto
   assert.strictEqual(r.items[0].price_cents, 119);
   assert.strictEqual(calls.length, 1, 'read from the database, not searched again');
 });
+
+test('Open Prices is only the fallback: shown when there is no other price for the product', async () => {
+  const { needsFallback } = await import('../public/js/price-sources.mjs');
+  assert.strictEqual(needsFallback({}), true);
+  assert.strictEqual(needsFallback({ purchases: [], links: [{ status: 'pending' }], community: { chains: [] } }), true);
+  assert.strictEqual(needsFallback({ community: { teaser: { prices: 0 } } }), true);
+  assert.strictEqual(needsFallback({ purchases: [{ price_cents: 100 }] }), false, 'a price of yours');
+  assert.strictEqual(needsFallback({ links: [{ status: 'matched', latest: { price_cents: 99 } }] }), false, 'a chain price');
+  assert.strictEqual(needsFallback({ community: { chains: [{ chain: 'Continente' }] } }), false, 'verified community prices');
+  assert.strictEqual(needsFallback({ community: { teaser: { prices: 3 } } }), false, 'community prices you cannot see yet');
+});
+
+test('a scan of a product that already has a price does not search Open Prices', async (t) => {
+  _cache.clear();
+  const ctx = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
+  const calls = [];
+  ctx.app.locals.openPricesFetch = fake(calls);
+  const A = { headers: { 'Tailscale-User-Login': 'a@x' } };
+  await ctx.post('/api/scan', { code: '5601312002888' }, A);
+  ctx.db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('l', 'Lidl', 'Lidl', 41.5, -8.4)").run();
+  const uid = ctx.db.prepare('SELECT id FROM users LIMIT 1').pluck().get();
+  ctx.db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES ('op-1-xxxxxxxx', ?, '5601312002888', 'l', 99, ?)").run(uid, new Date().toISOString().slice(0, 10));
+  await new Promise((r) => setTimeout(r, 50));
+  calls.length = 0;
+  _cache.clear();
+  await ctx.post('/api/scan', { code: '5601312002888' }, A);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.strictEqual(calls.length, 0);
+});

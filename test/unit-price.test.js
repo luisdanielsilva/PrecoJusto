@@ -49,22 +49,3 @@ test('a price against your earlier ones', async () => {
   assert.strictEqual(compareToHistory(229, h).lowest.price_cents, 249);
 });
 
-const { startApp } = require('./helpers');
-test('similar products: only your own purchases, same group (or brand), your latest price of each', async (t) => {
-  const { db, get } = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }, { name: 'Rui', login: 'r@x' }] });
-  db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('s1', 'Continente', 'Continente', 41.5, -8.4)").run();
-  const prod = db.prepare('INSERT INTO products (ean, name, brand, quantity, category_group) VALUES (?, ?, ?, ?, ?)');
-  prod.run('1000000000001', 'Queijo fatias', 'Limiano', '200 g', 'Queijo');
-  prod.run('1000000000002', 'Queijo familiar', 'Limiano', '400 g (2 x 200 g)', 'Queijo');
-  prod.run('1000000000003', 'Queijo da Rui', 'Outro', '150 g', 'Queijo');
-  prod.run('1000000000004', 'Bolachas', 'Limiano', '400 g', 'Bolachas');
-  let n = 0;
-  const buy = (user, ean, cents, day) => db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, ?, ?, 's1', ?, ?)").run(`c-${++n}-xxxxxxxx`, user, ean, cents, day);
-  buy(1, '1000000000002', 499, '2026-11-01');
-  buy(1, '1000000000002', 449, '2026-12-01');
-  buy(2, '1000000000003', 199, '2026-12-01');
-  buy(1, '1000000000004', 150, '2026-12-01');
-  const r = await (await get('/api/product/1000000000001/similar', { headers: { 'Tailscale-User-Login': 'a@x' } })).json();
-  assert.strictEqual(r.basis, 'category');
-  assert.deepStrictEqual(r.items.map((x) => [x.ean, x.price_cents]), [['1000000000002', 449]], "Rui's cheese and other groups are not included");
-});
