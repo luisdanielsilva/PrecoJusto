@@ -1,6 +1,6 @@
 // Takes a label photo with the in-app camera (never the gallery). The canvas re-encode also drops the phone's metadata.
 import { errorMessage } from './errors.mjs';
-export async function capturePhoto(container) {
+export async function capturePhoto(container, { ready = (kb) => `Foto da etiqueta pronta (${kb} KB). É enviada com o preço.` } = {}) {
   container.innerHTML = `<div class="viewfinder"><video playsinline muted></video></div>
     <div class="row-buttons"><button type="button" class="shoot">Tirar foto</button><button type="button" class="secondary cancel">Cancelar</button></div>`;
   const video = container.querySelector('video');
@@ -18,11 +18,19 @@ export async function capturePhoto(container) {
       c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
       stop();
       c.toBlob((blob) => {
-        container.innerHTML = `<p class="muted small">Foto da etiqueta pronta (${Math.round(blob.size / 1024)} KB). É enviada com o preço.</p>`;
+        container.innerHTML = `<p class="muted small">${ready(Math.round(blob.size / 1024))}</p>`;
         resolve(blob);
       }, 'image/jpeg', 0.85);
     });
   });
+}
+
+// A photo of a new product's package, for everyone to recognise it (and, later, for Open Food Facts).
+export async function uploadProductPhoto(ean, blob) {
+  const res = await fetch(`api/product/${encodeURIComponent(ean)}/photo`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob, credentials: 'same-origin' });
+  const b = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(b.message || errorMessage(b.error, res.status));
+  return b.product;
 }
 
 export async function uploadPhoto(purchaseId, blob, pos = null) {
