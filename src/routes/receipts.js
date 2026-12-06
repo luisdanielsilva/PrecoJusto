@@ -17,6 +17,20 @@ function receiptRoutes(db, { clientFactory = () => { const Anthropic = require('
       res.status(502).json({ error: 'reader_failed', message: 'A leitura falhou. Tenta de novo daqui a pouco.' });
     }
   });
+  // A shelf-label photo taken instead of scanning: the barcode and price read from it. Never stored here. While the
+  // reader is off (no API key yet), the answer says so and the phone uses the barcode it read itself.
+  r.post('/label/read', express.raw({ type: ['image/jpeg'], limit: 8 * 1024 * 1024 }), async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length < 4 || req.body[0] !== 0xff || req.body[1] !== 0xd8) {
+      return res.status(400).json({ error: 'not_an_image', message: 'Só aceitamos fotos tiradas na app (JPEG).' });
+    }
+    const { readLabelImage, labelReadingOn } = require('../label-read');
+    if (!req.app.locals.receiptClient && !labelReadingOn()) return res.json({ ok: false, reader: 'off' });
+    try {
+      res.json(await readLabelImage(db, req.body, { client: req.app.locals.receiptClient || clientFactory() }));
+    } catch {
+      res.status(502).json({ error: 'reader_failed', message: 'A leitura falhou. Tenta de novo daqui a pouco.' });
+    }
+  });
   r.get('/receipt/:id', (req, res) => {
     const rec = db.prepare('SELECT * FROM receipts WHERE id = ? AND user_id = ?').get(Number(req.params.id), req.user.id);
     if (!rec) return res.status(404).json({ error: 'not_found' });
