@@ -53,7 +53,24 @@ function purchaseRoutes(db, { publicMode = false } = {}) {
     runVerification(db, lastInsertRowid);
     req.app.locals.events?.emit('purchase:created', lastInsertRowid);
     const points = require('../points').savedPointFor(db, req.user.id, lastInsertRowid); // +1 for saving (0 past the limits)
-    res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid), flagged: check ? check.flagged : false, points });
+    // "Pedido na loja" (#234): this price may answer an ask (+5) or, inside a store, bring one.
+    const ask = require('../store-requests').onPrice(db, lastInsertRowid);
+    res.status(201).json({ purchase: db.prepare('SELECT * FROM purchases WHERE id = ?').get(lastInsertRowid), flagged: check ? check.flagged : false, points,
+      request_points: ask.points, request: ask.request });
+    if (ask.request) {
+      const { pushToUser, pushConfigured } = require('../push');
+      const n = ask.request.items.length;
+      if (pushConfigured()) {
+        pushToUser(db, req.user.id, { title: 'Um pedido para ti', tag: 'pedido', url: './#/pedido',
+          body: `Já que estás no ${ask.request.store}: vês o preço de ${n} ${n === 1 ? 'produto' : 'produtos'} antes de saíres? +${ask.request.points_each} pontos cada.` })
+          .catch(() => {});
+      }
+    }
+  });
+
+  // The ask still open for you, if any.
+  r.get('/requests/open', (req, res) => {
+    res.json({ request: require('../store-requests').openRequest(db, req.user.id) });
   });
 
   // A shelf-label photo for your own purchase (in-app camera, JPEG). It makes the proof "label_photo".

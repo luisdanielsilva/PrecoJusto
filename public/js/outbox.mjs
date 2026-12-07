@@ -6,9 +6,9 @@ import * as queue from './queue.mjs';
 export async function savePurchase(item) {
   await queue.add(item);
   try {
-    const { purchase, points = 0 } = await api('purchase', { method: 'POST', body: item });
+    const { purchase, points = 0, request_points = 0, request = null } = await api('purchase', { method: 'POST', body: item });
     await queue.remove(item.client_id);
-    return { status: 'sent', purchase, points };
+    return { status: 'sent', purchase, points, request_points, request };
   } catch (err) {
     if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
       await queue.remove(item.client_id); // the form is still open: the person corrects it there

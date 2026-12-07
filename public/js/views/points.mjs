@@ -11,6 +11,7 @@ export const REASONS = {
   verified_receipt: 'Preço de talão',
   first_of_week: 'Primeiro da semana nesta loja',
   mission: 'Missão cumprida',
+  store_request: 'Pedido na loja',
 };
 const reasonLabel = (r) => REASONS[r] || 'Outros';
 const pts = (n) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
@@ -41,7 +42,7 @@ export async function pointsView(el) {
   card.innerHTML = `
     <h2>Os meus pontos</h2>
     <div class="points-total"><strong>${p.total}</strong><span class="muted">${p.total === 1 ? 'ponto' : 'pontos'} · ${p.this_month} este mês</span></div>
-    <p class="muted small">${p.saved_total} por guardares preços · ${p.confirmed_total} de preços confirmados.<br>Hoje já ganhaste ${p.saved_today} dos ${r.saved_daily_cap} pontos possíveis por guardar preços.</p>
+    <p class="muted small">${p.saved_total} por guardares preços${p.request_total ? ` · ${p.request_total} de pedidos na loja` : ''} · ${p.confirmed_total} de preços confirmados.<br>Hoje já ganhaste ${p.saved_today} dos ${r.saved_daily_cap} pontos possíveis por guardar preços.</p>
 
     <div class="top-card inset">${topProgressHtml({ ...p.standing, level: p.level })}</div>
 
@@ -54,6 +55,7 @@ export async function pointsView(el) {
       <li><span>Preço com foto da etiqueta ou talão</span><strong>+${r.label_photo}</strong></li>
       <li><span>Primeiro preço confirmado da semana nessa loja <span class="muted small">(o que traz informação nova)</span></span><strong>+${r.first_of_week}</strong></li>
       <li><span>Missão: um preço que ninguém confirma há mais de 30 dias <a class="small" href="#/comunidade">ver missões</a></span><strong>+${r.mission}</strong></li>
+      ${r.store_request ? `<li><span>Pedido na loja: atualizar um produto que te pedimos, antes de saíres da loja</span><strong>+${r.store_request}</strong></li>` : ''}
     </ul>
     <p class="muted small">Para contribuidor de topo e para o prémio do mês só contam os pontos de preços confirmados: inventar preços não compensa. Um preço apagado ou fora do normal perde o seu ponto.</p>
 

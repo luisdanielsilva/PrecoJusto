@@ -84,19 +84,23 @@ function pointsSummary(db, userId, { now = Date.now() } = {}) {
     .pluck().get(userId, new Date(now - PENDING_DAYS * 86400000).toISOString().slice(0, 10));
   const confirmed = totals(db, userId).points;
   const saved = savedPoints(db, userId);
+  const { requestPoints, POINTS: REQUEST_POINTS } = require('./store-requests');
+  const asked = requestPoints(db, userId);
+  if (asked) byReason.push({ reason: 'store_request', points: asked, times: asked / REQUEST_POINTS });
   const today = new Date(now).toISOString().slice(0, 10);
   const savedRows = savedPointRows(db, userId);
   if (saved) byReason.push({ reason: 'saved', points: saved, times: saved / SAVED_POINTS });
   byReason.sort((a, b) => b.points - a.points);
   return {
-    total: confirmed + saved,
+    total: confirmed + saved + asked,
+    request_total: asked,
     confirmed_total: confirmed,
     saved_total: saved,
     saved_today: savedRows.filter((r) => r.created_at.slice(0, 10) === today).length,
-    this_month: totals(db, userId, { since: `${month}-01` }).points + savedPoints(db, userId, { since: `${month}-01` }),
+    this_month: totals(db, userId, { since: `${month}-01` }).points + savedPoints(db, userId, { since: `${month}-01` }) + requestPoints(db, userId, { since: `${month}-01` }),
     last_90_days: totals(db, userId, { since: iso(now - 90 * 86400000) }).points,
     by_reason: byReason, recent, pending, pending_days: PENDING_DAYS,
-    rules: { saved: SAVED_POINTS, saved_daily_cap: SAVED_DAILY_CAP, typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS },
+    rules: { saved: SAVED_POINTS, saved_daily_cap: SAVED_DAILY_CAP, typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS, store_request: REQUEST_POINTS },
   };
 }
 

@@ -12,6 +12,7 @@ import { renderIndexChart } from './index-chart.mjs';
 import { communityView, dealFormView, threadView, moderationView, channelView } from './views/community.mjs';
 import { statsView } from './views/stats.mjs';
 import { pointsView } from './views/points.mjs';
+import { requestView } from './views/request.mjs';
 
 route('digitalizar', scanView);
 route('p', productView);
@@ -32,6 +33,7 @@ route('canal', channelView);
 route('moderacao', moderationView);
 route('estatisticas', statsView);
 route('pontos', pointsView);
+route('pedido', requestView);
 route('indice', async (el) => {
   el.innerHTML = '<section class="card"><h2>Índice do cabaz · Braga</h2><div class="index-chart"><p class="muted">A carregar…</p></div></section>';
   const idx = await fetch('api/index').then((r) => r.json()).catch(() => null);
