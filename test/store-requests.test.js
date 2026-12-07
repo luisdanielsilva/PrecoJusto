@@ -54,7 +54,22 @@ test('one ask per store per day, two a day at most; nothing when nothing is stal
   assert.ok(sr.onPrice(db, price(db, { user: 3, ean: 'F' }), { now: NOW, today: TODAY }).request);
   assert.strictEqual(sr.onPrice(db, price(db, { user: 3, ean: 'F', cents: 101 }), { now: NOW, today: TODAY }).request, null);
   const fresh = setup();
-  assert.strictEqual(sr.onPrice(fresh, price(fresh, { user: 3, ean: 'F' }), { now: NOW, today: TODAY }).request, null, 'no city basket yet');
+  assert.strictEqual(sr.onPrice(fresh, price(fresh, { user: 3, ean: 'F' }), { now: NOW, today: TODAY }).request, null, 'nothing bought before');
+});
+
+test('no city basket yet: your own basket, else whatever you have bought', () => {
+  const db = setup();
+  price(db, { user: 3, ean: 'A', day: old, inStore: 0 });
+  price(db, { user: 3, ean: 'B', day: '2026-11-10', inStore: 0 });
+  price(db, { user: 3, ean: 'B', day: '2026-11-11', inStore: 0 });
+  price(db, { user: 3, ean: 'C', day: TODAY, store: 's2', inStore: 0 });
+  const r = sr.onPrice(db, price(db, { user: 3, ean: 'F' }), { now: NOW, today: TODAY });
+  assert.deepStrictEqual(r.request.items.map((i) => L(i.ean)), ['B'], 'own basket (2+ times) first');
+  const db2 = setup();
+  price(db2, { user: 3, ean: 'A', day: old, inStore: 0 });
+  price(db2, { user: 3, ean: 'C', day: '2026-11-01', inStore: 0 });
+  const r2 = sr.onPrice(db2, price(db2, { user: 3, ean: 'F' }), { now: NOW, today: TODAY });
+  assert.deepStrictEqual(r2.request.items.map((i) => L(i.ean)), ['C', 'A'], 'then anything bought, oldest first');
 });
 
 test('answering in the store before leaving earns 5 points each; late, elsewhere or flagged earns nothing', () => {
