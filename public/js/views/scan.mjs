@@ -4,6 +4,7 @@ import { normalise } from '../barcode.mjs';
 import { startScanner, cameraErrorMessage } from '../scanner.mjs';
 import { go } from '../app.mjs';
 import { nearBanner } from '../near-banner.mjs';
+import { openAsk } from './request.mjs';
 
 // Validates on the phone, registers the product, opens its screen. Works offline (product screen shows the barcode only).
 export async function openCode(code, showError) {
@@ -43,6 +44,16 @@ export function scanView(el) {
   // Camera, message and the three buttons fill exactly the screen between the header and the tab bar: no scrolling.
   fitToScreen(el.querySelector('.scan-fit'));
   nearBanner(el, { append: true }).catch(() => {});
+  // An open ask (#234): one slim line above the camera (the camera gives up the room, so it all still fits).
+  openAsk().then((r) => {
+    const left = r ? r.items.filter((i) => !i.done).length : 0;
+    if (!left || !el.isConnected) return;
+    const a = document.createElement('a');
+    a.className = 'ask-pill';
+    a.href = '#/pedido';
+    a.innerHTML = `📋 Pedido: ${left} ${left === 1 ? 'produto' : 'produtos'} por atualizar aqui · <strong>+${r.points_each} pontos cada</strong>`;
+    el.querySelector('.scan-fit').prepend(a);
+  });
   const msg = el.querySelector('.scan-msg');
   const codeLine = el.querySelector('.scan-code');
   const laser = el.querySelector('.laser');

@@ -335,3 +335,10 @@ ol.basket-items { padding-left: 0; list-style: none; }
 .stacked-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .stacked-form .two input { width: 100%; box-sizing: border-box; }
 .stacked-form label { font-weight: 600; margin-top: 6px; }
+
+/* Pedido na loja (#234) */
+.ask-pill { display: block; flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--brand); color: inherit; text-decoration: none; font-size: .9rem; }
+.ask-items li { align-items: center; }
+.ask-items li.done { opacity: .7; }
+.ask-items .btn { text-decoration: none; margin: 0; padding: 6px 14px; min-height: 36px; font-size: .9rem; width: auto; }
+.ask-items .plus { color: var(--brand); }

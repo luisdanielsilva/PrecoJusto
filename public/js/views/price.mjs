@@ -248,9 +248,13 @@ export async function priceView(el, ean) {
     }
     if (photo && r.status !== 'sent') toast('Sem rede: a foto não foi guardada (só o preço).', 4000);
     if (r.status === 'sent') {
-      toast(r.points ? `Guardado: ${formatPrice(p.cents)}. +${r.points} ponto! Mais pontos quando for confirmado.` : `Guardado: ${formatPrice(p.cents)}. Ganhas pontos quando for confirmado.`, 3500);
+      const got = (r.points || 0) + (r.request_points || 0);
+      toast(r.request_points ? `Guardado: ${formatPrice(p.cents)}. +${got} pontos pelo pedido. Obrigado!`
+        : r.points ? `Guardado: ${formatPrice(p.cents)}. +${r.points} ponto! Mais pontos quando for confirmado.` : `Guardado: ${formatPrice(p.cents)}. Ganhas pontos quando for confirmado.`, 3500);
       refreshPoints();
     } else toast('Guardado no telemóvel, envia quando houver rede', 4000);
+    // A new ask, or one answered: back to the ask, so the next product is one tap away (#234).
+    if (r.status === 'sent' && (r.request || r.request_points)) return go('#/pedido');
     go(`#/p/${encodeURIComponent(ean)}`);
   });
   priceInput.focus();

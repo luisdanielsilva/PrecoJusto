@@ -147,7 +147,7 @@ test('my points: totals, where they came from, latest, waiting for confirmation,
   assert.deepStrictEqual(p.recent.map((x) => [x.name, x.store, x.points, x.reasons.sort()]), [['Leite', 'Lidl Infias', 4, ['first_of_week', 'verified_typed']]]);
   const { BASE, FIRST_OF_WEEK } = require('../src/points');
   const { MISSION_POINTS } = require('../src/missions');
-  assert.deepStrictEqual(p.rules, { saved: 1, saved_daily_cap: 10, typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS });
+  assert.deepStrictEqual(p.rules, { saved: 1, saved_daily_cap: 10, typed: BASE.typed, label_photo: BASE.label_photo, receipt: BASE.receipt, first_of_week: FIRST_OF_WEEK, mission: MISSION_POINTS, store_request: 5 });
   assert.strictEqual(p.standing.points, 4, 'Contribuidor de topo counts confirmed points only');
   assert.strictEqual(p.level, 'member');
 });
