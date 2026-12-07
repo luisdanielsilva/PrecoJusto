@@ -23,35 +23,46 @@ test('off without both the token and the chat id', () => {
   assert.strictEqual(attachTelegram(new EventEmitter(), null, { config: null }), false);
 });
 
-test('a new product is announced once its Open Food Facts lookup ends, with its name and who added it (never their email)', async () => {
+function addPrice(db, ean, userId, cents) {
+  db.prepare("INSERT OR IGNORE INTO stores (id, name, chain, lat, lon) VALUES ('s1', 'Loja Secreta', 'Continente', 41.5, -8.4)").run();
+  return db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, ?, ?, 's1', ?, '2026-12-07')").run(`c${userId}-${cents}`, userId, ean, cents).lastInsertRowid;
+}
+
+test('a new product is announced with its first price and the alias of who added it (never their name, email or shop)', async () => {
   const { db, events, sent } = setup();
   db.prepare("INSERT INTO users (name, alias, email) VALUES ('Luís', 'Poupador', 'l@example.com')").run();
+  db.prepare("INSERT INTO users (name, alias, email) VALUES ('Rui', 'Outro', 'r@example.com')").run();
   db.prepare("INSERT INTO products (ean) VALUES ('5601312002888')").run();
   events.emit('product:created', { ean: '5601312002888' }, { userId: 1 });
+  events.emit('product:off-done', '5601312002888');
   await tick();
-  assert.strictEqual(sent.length, 0, 'waits for the lookup');
+  assert.strictEqual(sent.length, 0, 'waits for the price');
+  events.emit('purchase:created', addPrice(db, '5601312002888', 2, 50));
+  await tick();
+  assert.strictEqual(sent.length, 0, 'only the price of who added it');
   db.prepare("UPDATE products SET name = 'Leite <Meio> Gordo', brand = 'Mimosa', quantity = '1 L', off_status = 'found' WHERE ean = '5601312002888'").run();
-  events.emit('product:off-done', '5601312002888');
-  events.emit('product:off-done', '5601312002888');
+  const id = addPrice(db, '5601312002888', 1, 95);
+  events.emit('purchase:created', id);
+  events.emit('purchase:created', id);
   await tick();
   assert.strictEqual(sent.length, 1);
   assert.strictEqual(sent[0].url, 'https://api.telegram.org/botT0K/sendMessage');
   assert.strictEqual(sent[0].body.chat_id, '42');
-  assert.match(sent[0].body.text, /<b>Leite &lt;Meio&gt; Gordo<\/b>\nMimosa · 1 L\nCódigo 5601312002888 · Open Food Facts: sim/);
+  assert.match(sent[0].body.text, /<b>Leite &lt;Meio&gt; Gordo<\/b>\nMimosa · 1 L\nPreço: 0,95 €\nAdicionado por: Poupador/);
   assert.match(sent[0].body.text, /https:\/\/example\.org\/precojusto\/#\/p\/5601312002888/);
-  assert.match(sent[0].body.text, /Adicionado por: Luís \(Poupador\)/);
-  assert.doesNotMatch(sent[0].body.text, /example\.com/);
+  assert.doesNotMatch(sent[0].body.text, /Luís|example\.com|Loja Secreta|Continente/);
 });
 
-test('no answer from Open Food Facts: sent anyway after the wait', async () => {
+test('no price within the wait: sent anyway, saying so', async () => {
   const { db, events, sent } = setup({ waitMs: 30 });
   db.prepare("INSERT INTO products (ean) VALUES ('5601312002888')").run();
   events.emit('product:created', { ean: '5601312002888' });
   await tick(80);
   assert.strictEqual(sent.length, 1);
-  assert.match(sent[0].body.text, /<i>sem nome<\/i>[\s\S]*Open Food Facts: ainda sem resposta/);
+  assert.match(sent[0].body.text, /<i>sem nome<\/i> \(5601312002888\)\nPreço: ainda sem preço/);
+  assert.doesNotMatch(sent[0].body.text, /Adicionado por/);
 });
 
-test('message text: not in Open Food Facts', () => {
-  assert.match(newProductMessage({ ean: '1', name: 'X', off_status: 'not_found' }), /Open Food Facts: não/);
+test('message text: no barcode once the product has a name', () => {
+  assert.doesNotMatch(newProductMessage({ ean: '123', name: 'X' }, { priceCents: 199 }), /123/);
 });

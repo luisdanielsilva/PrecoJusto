@@ -1,8 +1,8 @@
 // A Telegram message to the owner whenever someone adds a new product (owner, 2026-12-06). Off unless
-// TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It says what the product is and who added it (their name and alias,
-// as the owner asked: the chat is the owner's own); never their email or where they were.
-// The message waits for the Open Food Facts lookup (up to WAIT_MS), so it can carry the product's name.
-const WAIT_MS = 20000;
+// TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It carries only the product, its first price and the alias of who
+// added it (owner, 2026-12-07: the alias is public anyway; never their name, email or shop, as the privacy page says).
+// The message waits for that person's first price for it (up to WAIT_MS); without one it goes out saying so.
+const WAIT_MS = 10 * 60 * 1000;
 
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -24,40 +24,44 @@ async function sendTelegram({ token, chatId }, html, { fetchImpl = fetch, timeou
   return body;
 }
 
-function newProductMessage(p, { appUrl = '', total = null, by = null } = {}) {
-  const off = p.off_status === 'found' ? 'sim' : p.off_status === 'not_found' ? 'não' : 'ainda sem resposta';
+const euros = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+
+function newProductMessage(p, { appUrl = '', priceCents = null, by = null } = {}) {
   const what = [p.brand, p.quantity].filter(Boolean).map(esc).join(' · ');
   const link = appUrl ? `\n${esc(appUrl.replace(/\/?$/, '/'))}#/p/${encodeURIComponent(p.ean)}` : '';
-  return `🆕 <b>Novo produto no Preços</b>\n${p.name ? `<b>${esc(p.name)}</b>` : '<i>sem nome</i>'}${what ? `\n${what}` : ''}
-Código ${esc(p.ean)} · Open Food Facts: ${off}${by ? `\nAdicionado por: ${esc(by)}` : ''}${total ? `\nÉ o produto n.º ${total}.` : ''}${link}`;
+  return `🆕 <b>Novo produto no Preços</b>\n${p.name ? `<b>${esc(p.name)}</b>` : `<i>sem nome</i> (${esc(p.ean)})`}${what ? `\n${what}` : ''}
+Preço: ${priceCents ? euros(priceCents) : 'ainda sem preço'}${by ? `\nAdicionado por: ${esc(by)}` : ''}${link}`;
 }
 
 // Listen for new products. Each message is sent once the lookup ends or WAIT_MS passes, whichever comes first.
 function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fetch, waitMs = WAIT_MS, appUrl = process.env.APP_URL || '', log = console } = {}) {
   if (!config) return false;
-  const waiting = new Map(); // ean → send()
-  const who = db ? db.prepare("SELECT name, alias FROM users WHERE id = ?") : null;
+  const waiting = new Map(); // ean → { userId, send(priceCents) }
+  const alias = db.prepare('SELECT alias FROM users WHERE id = ?').pluck();
   events.on('product:created', (product, meta = {}) => {
     const ean = product.ean;
     let sent = false;
-    const send = () => {
+    const send = (priceCents = null) => {
       if (sent) return;
       sent = true;
       waiting.delete(ean);
       clearTimeout(timer);
       const p = db.prepare('SELECT * FROM products WHERE ean = ?').get(ean);
       if (!p) return;
-      const total = db.prepare('SELECT COUNT(*) FROM products').pluck().get();
-      const u = meta.userId ? who.get(meta.userId) : null;
-      const by = u ? (u.alias && u.alias !== u.name ? `${u.name} (${u.alias})` : u.name) : null;
-      sendTelegram(config, newProductMessage(p, { appUrl, total, by }), { fetchImpl })
+      const by = meta.userId ? alias.get(meta.userId) || null : null;
+      sendTelegram(config, newProductMessage(p, { appUrl, priceCents, by }), { fetchImpl })
         .catch((err) => log.error(`telegram: ${err.message}`));
     };
-    const timer = setTimeout(send, waitMs);
+    const timer = setTimeout(() => send(), waitMs);
     timer.unref?.();
-    waiting.set(ean, send);
+    waiting.set(ean, { userId: meta.userId, send });
   });
-  events.on('product:off-done', (ean) => { const send = waiting.get(ean); if (send) send(); });
+  // The first price for a waiting product, saved by whoever added it, sends the message.
+  events.on('purchase:created', (id) => {
+    const pu = db.prepare('SELECT ean, user_id, price_cents FROM purchases WHERE id = ?').get(id);
+    const w = pu && waiting.get(pu.ean);
+    if (w && (!w.userId || w.userId === pu.user_id)) w.send(pu.price_cents);
+  });
   return true;
 }
 
