@@ -1,11 +1,12 @@
 // "Pedido na loja" (owner, 2026-12-07, #234). When someone saves a price while inside a store (in_store, today), we ask
 // them to update a few products there: products of that city's basket (the ones most people buy again and again,
-// src/stats.js cityBaskets) whose latest price at THIS store is older than STALE_DAYS, oldest first. If they save
+// src/stats.js cityBaskets; see pool() for the stand-in while there is none) whose latest price at THIS store is older than STALE_DAYS, oldest first. If they save
 // those prices before leaving the store (OPEN_MS after the ask, at the same store, in_store), each earns
 // POINTS. Like participation points these are worked out from the prices (deleting or a flagged price takes them away)
 // and never written to the verified-only ledger, so they don't count for Contribuidor de topo or the monthly prize.
 const { cityBaskets } = require('./stats');
 const { DEFAULT_CITY } = require('./aggregates');
+const { usualBasket } = require('./basket');
 const { todayLisbon } = require('../public/js/format.mjs');
 
 const STALE_DAYS = 7;
@@ -16,14 +17,24 @@ const MAX_PER_DAY = 2; // asks a day per person, whatever the store
 
 const dayBefore = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
 
-// The products worth asking for at this store. → [{ean, last_day}]
-function candidates(db, storeId, { now = Date.now(), today = todayLisbon(), exclude = new Set() } = {}) {
+// Which products to look at: the city's basket; while the city has none yet (few users), the person's own basket
+// (bought 2+ times), and failing that what they've bought at all (owner, 2026-12-07, so it can be tried now).
+function pool(db, storeId, userId, { now, today }) {
   const city = db.prepare('SELECT COALESCE(city, ?) FROM stores WHERE id = ?').pluck().get(DEFAULT_CITY, storeId);
   const basket = cityBaskets(db, { now }).find((b) => b.city === city);
-  if (!basket) return [];
+  if (basket && basket.items.length) return basket.items;
+  if (!userId) return [];
+  const own = usualBasket(db, userId, { today });
+  return own.length ? own : usualBasket(db, userId, { today, minTimes: 1 });
+}
+
+// The products worth asking for at this store. → [{ean, last_day}]
+function candidates(db, storeId, { now = Date.now(), today = todayLisbon(), exclude = new Set(), userId = null } = {}) {
+  const items = pool(db, storeId, userId, { now, today });
+  if (!items.length) return [];
   const last = db.prepare(`SELECT MAX(day) FROM purchases WHERE ean = ? AND store_id = ? AND deleted_at IS NULL AND status != 'flagged'`).pluck();
   const cutoff = dayBefore(today, STALE_DAYS);
-  return basket.items
+  return items
     .filter((i) => !exclude.has(i.ean))
     .map((i) => ({ ean: i.ean, last_day: last.get(i.ean, storeId) }))
     .filter((i) => i.last_day && i.last_day < cutoff)
@@ -51,7 +62,7 @@ function onPrice(db, purchaseId, { now = Date.now(), today = todayLisbon() } = {
   const asked = db.prepare('SELECT store_id FROM store_requests WHERE user_id = ? AND day = ?').pluck().all(p.user_id, today);
   if (asked.includes(p.store_id) || asked.length >= MAX_PER_DAY) return out;
   const pricedToday = db.prepare('SELECT ean FROM purchases WHERE user_id = ? AND store_id = ? AND day = ? AND deleted_at IS NULL').pluck().all(p.user_id, p.store_id, today);
-  const items = candidates(db, p.store_id, { now, today, exclude: new Set(pricedToday) });
+  const items = candidates(db, p.store_id, { now, today, exclude: new Set(pricedToday), userId: p.user_id });
   if (!items.length) return out;
   db.transaction(() => {
     const { lastInsertRowid: id } = db.prepare('INSERT INTO store_requests (user_id, store_id, day, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
