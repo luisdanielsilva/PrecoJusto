@@ -48,7 +48,7 @@ test('a new product is announced with its first price and the alias of who added
   assert.strictEqual(sent.length, 1);
   assert.strictEqual(sent[0].url, 'https://api.telegram.org/botT0K/sendMessage');
   assert.strictEqual(sent[0].body.chat_id, '42');
-  assert.match(sent[0].body.text, /<b>Leite &lt;Meio&gt; Gordo<\/b>\nMimosa · 1 L\nPreço: 0,95 €\nAdicionado por: Poupador/);
+  assert.match(sent[0].body.text, /<b>Leite &lt;Meio&gt; Gordo<\/b>\nMimosa · 1 L\nCódigo de barras: <code>5601312002888<\/code>\nPreço: 0,95 €\nAdicionado por: Poupador/);
   assert.match(sent[0].body.text, /https:\/\/example\.org\/precojusto\/#\/p\/5601312002888/);
   assert.doesNotMatch(sent[0].body.text, /Luís|example\.com|Loja Secreta|Continente/);
 });
@@ -59,12 +59,12 @@ test('no price within the wait: sent anyway, saying so', async () => {
   events.emit('product:created', { ean: '5601312002888' });
   await tick(80);
   assert.strictEqual(sent.length, 1);
-  assert.match(sent[0].body.text, /<i>sem nome<\/i> \(5601312002888\)\nPreço: ainda sem preço/);
+  assert.match(sent[0].body.text, /<i>sem nome<\/i>\nCódigo de barras: <code>5601312002888<\/code>\nPreço: ainda sem preço/);
   assert.doesNotMatch(sent[0].body.text, /Adicionado por/);
 });
 
-test('message text: no barcode once the product has a name', () => {
-  assert.doesNotMatch(newProductMessage({ ean: '123', name: 'X' }, { priceCents: 199 }), /123/);
+test('message text: the barcode is always there, named or not', () => {
+  assert.match(newProductMessage({ ean: '123', name: 'X' }, { priceCents: 199 }), /Código de barras: <code>123<\/code>/);
 });
 
 test('a new account is announced with its alias and email, once the alias is picked', async () => {
