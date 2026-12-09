@@ -61,3 +61,26 @@ test('a non-image, a PNG pretending, or someone else uploading are refused', asy
   assert.strictEqual((await ctx.upload(jpeg, 'image/jpeg', ctx.B)).status, 403);
   assert.strictEqual(ctx.db.prepare('SELECT proof FROM purchases').pluck().get(), 'typed');
 });
+
+test('one AI read per label: the "Fotografar etiqueta" read checks the price when the same photo is uploaded; another person or another photo is not matched', async (t) => {
+  process.env.AI_MONTHLY_CAP_USD = '2';
+  t.after(() => { delete process.env.AI_MONTHLY_CAP_USD; });
+  const ctx = await setup(t);
+  let calls = 0;
+  ctx.app.locals.receiptClient = { price: { input: 1.25, output: 2.5 }, readImage: async () => { calls++; return { parsed: { readable: true, ean: '5000112637922', price_cents: 100, name: null, brand: 'Coca-Cola', quantity: '33 cl', category: 'Refrigerantes' }, usage: { input_tokens: 2000, output_tokens: 300 }, refused: false }; } };
+  const read = (who) => fetch(`${ctx.base}/api/label/read`, { method: 'POST', headers: { 'content-type': 'image/jpeg', ...who.headers }, body: jpeg });
+  assert.strictEqual((await (await read(ctx.A)).json()).price_cents, 100);
+  assert.strictEqual(calls, 1);
+  assert.strictEqual((await ctx.upload(jpeg, 'image/jpeg', ctx.A)).status, 201);
+  const row = ctx.db.prepare('SELECT label_read_cents, label_check, status FROM purchases WHERE id = ?').get(ctx.purchase.id);
+  assert.deepStrictEqual(row, { label_read_cents: 100, label_check: 'match', status: 'verified' }, 'checked at upload, no second read');
+  assert.strictEqual(calls, 1);
+  assert.strictEqual(ctx.db.prepare('SELECT brand FROM products WHERE ean = ?').pluck().get('5000112637922'), 'Coca-Cola');
+  assert.strictEqual(ctx.db.prepare('SELECT COUNT(*) FROM label_reads').pluck().get(), 0, 'used once, then gone');
+  // Rui's read of the same bytes never checks Ana's price; a different photo finds nothing.
+  await read(ctx.B);
+  const { useEarlierRead } = require('../src/label-read');
+  ctx.db.prepare('UPDATE purchases SET label_check = NULL, label_read_cents = NULL WHERE id = ?').run(ctx.purchase.id);
+  assert.strictEqual(useEarlierRead(ctx.db, ctx.purchase.id, jpeg), null, "another person's read");
+  assert.strictEqual(useEarlierRead(ctx.db, ctx.purchase.id, Buffer.concat([jpeg, Buffer.from([0])])), null, 'other bytes');
+});

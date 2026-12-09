@@ -76,7 +76,12 @@ async function readLabel(db, id, { client, capUsd = capFromEnv(), dir = PHOTO_DI
   const product = db.prepare('SELECT name FROM products WHERE ean = ?').get(p.ean);
   const out = await client.readImage({ jpeg, instructions: instructionsFor(product), schema: LabelSchema, name: 'label', maxTokens: 4000 });
   recordSpend(db, out.usage || {}, now, client.price);
-  const r = out.parsed;
+  return applyRead(db, p, out.parsed);
+}
+
+// What a read says, applied to a price with a label photo: the price check and the product's empty fields.
+function applyRead(db, p, r) {
+  const { id } = p;
   const read = r && r.readable ? goodPrice(r) : null;
   const check = read == null ? 'unreadable' : read === p.price_cents ? 'match' : 'mismatch';
   db.prepare('UPDATE purchases SET label_read_cents = ?, label_check = ? WHERE id = ?').run(read, check, id);
@@ -101,15 +106,38 @@ ${PRODUCT_RULES}
 - readable: false if you can read neither the barcode nor the price.
 ${PRICE_RULES}`;
 
-async function readLabelImage(db, jpeg, { client, capUsd = capFromEnv(), now = new Date() } = {}) {
+const sha256 = (buf) => require('node:crypto').createHash('sha256').update(buf).digest('hex');
+const KEEP_READ = "-1 day";
+
+async function readLabelImage(db, jpeg, { client, userId = null, capUsd = capFromEnv(), now = new Date() } = {}) {
   const cap = capMicro(capUsd);
   if (!(cap > 0) || !client) return { ok: false, reader: 'off' };
   if (spentThisMonth(db, now) >= cap) return { ok: false, reader: 'cap' };
   const out = await client.readImage({ jpeg, instructions: SCAN_INSTRUCTIONS, schema: ScanSchema, name: 'label', maxTokens: 4000 });
   recordSpend(db, out.usage || {}, now, client.price);
   const r = out.parsed;
+  // Kept for this person's price check, when the same photo comes back as the label photo (one read per label).
+  if (userId && r) {
+    db.prepare("DELETE FROM label_reads WHERE created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)").run(KEEP_READ);
+    db.prepare('INSERT OR REPLACE INTO label_reads (user_id, sha256, result) VALUES (?, ?, ?)').run(userId, sha256(jpeg), JSON.stringify(r));
+  }
   const d = readProduct(r);
   return { ok: true, reader: 'on', ean: d.ean, price_cents: goodPrice(r), name: d.name, brand: d.brand, quantity: d.quantity, category: d.category };
+}
+
+// A label photo just attached to a price: if "Fotografar etiqueta" already read this very photo (same bytes, same
+// person, within a day), that read does the price check now, with no second call. → applyRead's result, or null.
+function useEarlierRead(db, purchaseId, jpeg) {
+  const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND deleted_at IS NULL').get(purchaseId);
+  if (!p || p.proof !== 'label_photo' || !p.photo_path || p.label_check || p.photo_dupe_of) return null;
+  const hash = sha256(jpeg);
+  const row = db.prepare(`SELECT result FROM label_reads WHERE user_id = ? AND sha256 = ?
+    AND created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)`).get(p.user_id, hash, KEEP_READ);
+  if (!row) return null;
+  db.prepare('DELETE FROM label_reads WHERE user_id = ? AND sha256 = ?').run(p.user_id, hash);
+  let r = null;
+  try { r = LabelSchema.parse(JSON.parse(row.result)); } catch { return null; }
+  return applyRead(db, p, r);
 }
 
 // The job: every label photo not read yet (oldest first), within the monthly cap.
@@ -127,4 +155,4 @@ async function readPendingLabels(db, { client, limit = 50, ...opts } = {}) {
   return counts;
 }
 
-module.exports = { readLabel, readPendingLabels, labelReadingOn, describeProduct, LabelSchema, INSTRUCTIONS, instructionsFor, readLabelImage };
+module.exports = { readLabel, readPendingLabels, useEarlierRead, applyRead, labelReadingOn, describeProduct, LabelSchema, INSTRUCTIONS, instructionsFor, readLabelImage };

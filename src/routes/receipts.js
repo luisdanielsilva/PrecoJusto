@@ -27,7 +27,7 @@ function receiptRoutes(db, { clientFactory = () => require('../ai').photoReader(
     const { readLabelImage, labelReadingOn } = require('../label-read');
     if (!req.app.locals.receiptClient && !labelReadingOn()) return res.json({ ok: false, reader: 'off' });
     try {
-      res.json(await readLabelImage(db, req.body, { client: req.app.locals.receiptClient || clientFactory() }));
+      res.json(await readLabelImage(db, req.body, { client: req.app.locals.receiptClient || clientFactory(), userId: req.user.id }));
     } catch {
       res.status(502).json({ error: 'reader_failed', message: 'A leitura falhou. Tenta de novo daqui a pouco.' });
     }

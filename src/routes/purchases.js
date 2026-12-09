@@ -93,6 +93,8 @@ function purchaseRoutes(db, { publicMode = false } = {}) {
     if (isPro && Number.isFinite(lat) && Number.isFinite(lon) && /^\d{4}-\d{2}-\d{2}T/.test(req.query.at || '')) {
       db.prepare('UPDATE purchases SET gps_lat = ?, gps_lon = ?, gps_at = ? WHERE id = ?').run(lat, lon, String(req.query.at).slice(0, 25), p.id);
     }
+    // Read already by "Fotografar etiqueta"? Then that read checks the price now: one AI read per label.
+    require('../label-read').useEarlierRead(db, p.id, req.body);
     res.status(201).json({ photo: true, delete_after: saved.deleteAfter, duplicate: Boolean(dupeOf) });
   });
 
