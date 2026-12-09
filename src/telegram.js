@@ -1,6 +1,7 @@
 // A Telegram message to the owner whenever someone adds a new product (owner, 2026-12-06). Off unless
-// TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It carries only the product, its first price and the alias of who
-// added it (owner, 2026-12-07: the alias is public anyway; never their name, email or shop, as the privacy page says).
+// TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It carries only the product (with its barcode, owner 2026-12-09),
+// its first price and the alias of who added it (owner, 2026-12-07: the alias is public anyway; never their name, email
+// or shop, as the privacy page says).
 // The message waits for that person's first price for it (up to WAIT_MS); without one it goes out saying so.
 // Also a message for every new account (owner, 2026-12-09): its alias and email, sent when the alias is picked,
 // or after WAIT_MS saying "ainda sem alcunha". The privacy page says so.
@@ -35,7 +36,8 @@ function newUserMessage(u) {
 function newProductMessage(p, { appUrl = '', priceCents = null, by = null } = {}) {
   const what = [p.brand, p.quantity].filter(Boolean).map(esc).join(' · ');
   const link = appUrl ? `\n${esc(appUrl.replace(/\/?$/, '/'))}#/p/${encodeURIComponent(p.ean)}` : '';
-  return `🆕 <b>Novo produto no Preços</b>\n${p.name ? `<b>${esc(p.name)}</b>` : `<i>sem nome</i> (${esc(p.ean)})`}${what ? `\n${what}` : ''}
+  return `🆕 <b>Novo produto no Preços</b>\n${p.name ? `<b>${esc(p.name)}</b>` : '<i>sem nome</i>'}${what ? `\n${what}` : ''}
+Código de barras: <code>${esc(p.ean)}</code>
 Preço: ${priceCents ? euros(priceCents) : 'ainda sem preço'}${by ? `\nAdicionado por: ${esc(by)}` : ''}${link}`;
 }
 
