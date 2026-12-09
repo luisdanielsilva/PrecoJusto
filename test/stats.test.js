@@ -80,7 +80,10 @@ function market(db) {
   for (const [ean, cat] of [['2000000000001', 'Leites'], ['2000000000002', 'Leites'], ['2000000000003', 'Cafés']]) db.prepare('INSERT INTO products (ean, name, category_group) VALUES (?, ?, ?)').run(ean, `P${ean.slice(-1)}`, cat);
   for (const id of [201, 202, 203]) db.prepare("INSERT INTO users (id, name) VALUES (?, 'x')").run(id);
   let n = 0;
-  const buy = (u, ean, store, cents, ago) => db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, status) VALUES (?, ?, ?, ?, ?, ?, 'verified')").run(`mk-${++n}-xxxxxxxx`, u, ean, store, cents, day(ago));
+  // Days are counted back from the latest Thursday, so 1–3 days ago share an ISO week and 9–10 fall in the one before
+  // (counted from today, a Monday to Wednesday run split them across weeks and the movers test failed).
+  const shift = (new Date().getUTCDay() + 3) % 7; // days since Thursday
+  const buy = (u, ean, store, cents, ago) => db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, status) VALUES (?, ?, ?, ?, ?, ?, 'verified')").run(`mk-${++n}-xxxxxxxx`, u, ean, store, cents, day(ago + shift));
   // Lidl A: cheap, 3 people. PD A: dearer, 2 people. Lidl B: one person only (below the threshold).
   for (const [u, ago] of [[201, 1], [202, 2], [203, 3]]) { buy(u, '2000000000001', 'l1', 100, ago); buy(u, '2000000000002', 'l1', 200, ago); buy(u, '2000000000003', 'l1', 400, ago); }
   for (const [u, ago] of [[201, 1], [202, 2]]) { buy(u, '2000000000001', 'p1', 120, ago); buy(u, '2000000000002', 'p1', 220, ago); buy(u, '2000000000003', 'p1', 440, ago); }

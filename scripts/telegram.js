@@ -19,7 +19,7 @@ const { telegramConfig, sendTelegram } = require('../src/telegram');
   } else if (cmd === 'test') {
     const config = telegramConfig();
     if (!config) { console.error('TELEGRAM_CHAT_ID is not set'); process.exit(2); }
-    await sendTelegram(config, '✅ <b>Preços</b>: o bot está ligado. Vais receber aqui uma mensagem por cada produto novo.');
+    await sendTelegram(config, '✅ <b>Preços</b>: o bot está ligado. Vais receber aqui uma mensagem por cada produto novo e por cada membro novo.');
     console.log('sent');
   } else {
     console.error('usage: node scripts/telegram.js chats|test'); process.exit(2);

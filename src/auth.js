@@ -62,13 +62,15 @@ function consumeLoginCode(db, email, code, { now = Date.now() } = {}) {
   return { ok: true, email: e };
 }
 
-function userForEmail(db, email) {
+function userForEmail(db, email, onNew = () => {}) {
   const e = email.trim().toLowerCase();
   const u = db.prepare('SELECT * FROM users WHERE email = ?').get(e);
   if (u) return u;
   // Never derive a visible name from the address: shared screens show the alias the person picks (#73).
   const { lastInsertRowid } = db.prepare('INSERT INTO users (name, email) VALUES (?, ?)').run('Novo membro', e);
-  return db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid);
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid);
+  onNew(user);
+  return user;
 }
 
 function createSession(db, userId, { now = Date.now() } = {}) {
@@ -101,8 +103,10 @@ function loginLimiter(db, { perEmail = 5, perIp = 20, now = () => Date.now() } =
   };
 }
 
-function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () => process.env.APP_URL || '', limiter = loginLimiter(db) } = {}) {
+function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () => process.env.APP_URL || '', limiter = loginLimiter(db), events = null } = {}) {
   const r = express.Router();
+  // A new account → 'user:created' (the owner's Telegram message waits there for the alias).
+  const onNew = (user) => events && events.emit('user:created', user.id);
 
   // Ask for a link. Same answer whether or not the address is known (no account guessing).
   r.post('/api/auth/request', express.json(), async (req, res) => {
@@ -136,7 +140,7 @@ function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () =>
       }[result.reason];
       return res.status(result.reason === 'locked' ? 429 : 400).json({ error: `code_${result.reason}`, message });
     }
-    const user = userForEmail(db, result.email);
+    const user = userForEmail(db, result.email, onNew);
     res.cookie(SESSION_COOKIE, createSession(db, user.id), { httpOnly: true, secure: secureCookies, sameSite: 'lax', maxAge: SESSION_DAYS * 86400000, path: '/' });
     res.json({ ok: true });
   });
@@ -154,7 +158,7 @@ function authRoutes(db, { secureCookies = false, send = sendMail, appUrl = () =>
       const why = { unknown: 'Este link não é válido.', used: 'Este link já foi usado.', expired: 'Este link expirou (são 15 minutos).' }[result.reason];
       return res.status(400).type('html').send(page('Não deu para entrar', `<p>${why} Pede um novo na app.</p><p><a href="./">Voltar ao Preços</a></p>`));
     }
-    const user = userForEmail(db, result.email);
+    const user = userForEmail(db, result.email, onNew);
     res.cookie(SESSION_COOKIE, createSession(db, user.id), { httpOnly: true, secure: secureCookies, sameSite: 'lax', maxAge: SESSION_DAYS * 86400000, path: '/' });
     res.redirect(303, './');
   });
