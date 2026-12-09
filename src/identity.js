@@ -75,6 +75,7 @@ function identityRoutes(db, secret, { secureCookies = false, publicMode = false 
     if (!req.user) return requireUser(req, res);
     const r2 = setAlias(db, req.user.id, req.body && req.body.alias);
     if (!r2.ok) return res.status(400).json({ error: 'bad_alias', message: r2.message });
+    req.app.locals.events?.emit('user:alias', req.user.id);
     res.json({ alias: r2.alias });
   });
   // Delete my account. Needs the word APAGAR, so a stray tap can't do it.

@@ -66,3 +66,29 @@ test('no price within the wait: sent anyway, saying so', async () => {
 test('message text: no barcode once the product has a name', () => {
   assert.doesNotMatch(newProductMessage({ ean: '123', name: 'X' }, { priceCents: 199 }), /123/);
 });
+
+test('a new account is announced with its alias and email, once the alias is picked', async () => {
+  const { db, events, sent } = setup();
+  db.prepare("INSERT INTO users (name, email) VALUES ('Novo membro', 'nova<x>@example.com')").run();
+  events.emit('user:created', 1);
+  await tick();
+  assert.strictEqual(sent.length, 0, 'waits for the alias');
+  db.prepare("UPDATE users SET alias = 'Poupadora' WHERE id = 1").run();
+  events.emit('user:alias', 1);
+  events.emit('user:alias', 1);
+  await tick();
+  assert.strictEqual(sent.length, 1);
+  assert.match(sent[0].body.text, /Novo membro no Preços<\/b>\nAlcunha: <b>Poupadora<\/b>\nEmail: nova&lt;x&gt;@example\.com/);
+});
+
+test('a new account without an alias within the wait: sent anyway, saying so; a later alias change sends nothing', async () => {
+  const { db, events, sent } = setup({ waitMs: 30 });
+  db.prepare("INSERT INTO users (name, email) VALUES ('Novo membro', 'n@example.com')").run();
+  events.emit('user:created', 1);
+  await tick(80);
+  assert.strictEqual(sent.length, 1);
+  assert.match(sent[0].body.text, /Alcunha: <i>ainda sem alcunha<\/i>\nEmail: n@example\.com/);
+  events.emit('user:alias', 1);
+  await tick();
+  assert.strictEqual(sent.length, 1);
+});

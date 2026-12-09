@@ -2,6 +2,8 @@
 // TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It carries only the product, its first price and the alias of who
 // added it (owner, 2026-12-07: the alias is public anyway; never their name, email or shop, as the privacy page says).
 // The message waits for that person's first price for it (up to WAIT_MS); without one it goes out saying so.
+// Also a message for every new account (owner, 2026-12-09): its alias and email, sent when the alias is picked,
+// or after WAIT_MS saying "ainda sem alcunha". The privacy page says so.
 const WAIT_MS = 10 * 60 * 1000;
 
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -25,6 +27,10 @@ async function sendTelegram({ token, chatId }, html, { fetchImpl = fetch, timeou
 }
 
 const euros = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+
+function newUserMessage(u) {
+  return `👤 <b>Novo membro no Preços</b>\nAlcunha: ${u.alias ? `<b>${esc(u.alias)}</b>` : '<i>ainda sem alcunha</i>'}\nEmail: ${esc(u.email)}`;
+}
 
 function newProductMessage(p, { appUrl = '', priceCents = null, by = null } = {}) {
   const what = [p.brand, p.quantity].filter(Boolean).map(esc).join(' · ');
@@ -62,7 +68,23 @@ function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fet
     const w = pu && waiting.get(pu.ean);
     if (w && (!w.userId || w.userId === pu.user_id)) w.send(pu.price_cents);
   });
+  // New accounts: the message waits for the alias (the app asks for it right after the first sign-in).
+  const newUsers = new Map(); // user id → send()
+  events.on('user:created', (userId) => {
+    if (newUsers.has(userId)) return;
+    const send = () => {
+      newUsers.delete(userId);
+      clearTimeout(timer);
+      const u = db.prepare('SELECT alias, email FROM users WHERE id = ?').get(userId);
+      if (!u) return; // deleted in the meantime
+      sendTelegram(config, newUserMessage(u), { fetchImpl }).catch((err) => log.error(`telegram: ${err.message}`));
+    };
+    const timer = setTimeout(send, waitMs);
+    timer.unref?.();
+    newUsers.set(userId, send);
+  });
+  events.on('user:alias', (userId) => { const send = newUsers.get(userId); if (send) send(); });
   return true;
 }
 
-module.exports = { attachTelegram, telegramConfig, sendTelegram, newProductMessage };
+module.exports = { attachTelegram, telegramConfig, sendTelegram, newProductMessage, newUserMessage };

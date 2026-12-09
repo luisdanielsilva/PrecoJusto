@@ -140,3 +140,21 @@ test('codes expire with the link (15 minutes)', async (t) => {
   const l = createLogin(db, 'ana@example.com', { now });
   assert.strictEqual(consumeLoginCode(db, 'ana@example.com', l.code, { now: now + 16 * 60000 }).reason, 'expired');
 });
+
+test('a new account emits user:created once; picking the alias emits user:alias (the owner\'s Telegram message)', async (t) => {
+  const ctx = await startApp(t, { publicMode: true });
+  const seen = [];
+  ctx.events.on('user:created', (id) => seen.push(['created', id]));
+  ctx.events.on('user:alias', (id) => seen.push(['alias', id]));
+  const login = async () => {
+    const res = await fetch(`${ctx.base}/entrar`, form(createLoginToken(ctx.db, 'nova@example.com')));
+    return res.headers.get('set-cookie').split(';')[0];
+  };
+  const cookie = await login();
+  await login();
+  const id = ctx.db.prepare("SELECT id FROM users WHERE email = 'nova@example.com'").pluck().get();
+  assert.deepStrictEqual(seen, [['created', id]], 'signing in again is not a new account');
+  assert.strictEqual((await ctx.post('/api/me/alias', { alias: 'x' }, { headers: { cookie } })).status, 400);
+  assert.strictEqual((await ctx.post('/api/me/alias', { alias: 'Poupadora' }, { headers: { cookie } })).status, 200);
+  assert.deepStrictEqual(seen, [['created', id], ['alias', id]]);
+});

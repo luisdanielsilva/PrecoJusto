@@ -92,7 +92,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
       const idx = publicIndex(db, { month });
       res.set('Cache-Control', 'public, max-age=600').json(idx || { basket: null, chains: [] });
     });
-    app.use(authRoutes(db, { secureCookies, ...auth }));
+    app.use(authRoutes(db, { secureCookies, events, ...auth }));
     const api = express.Router();
     api.use(identify(db, cookieSecret, { publicMode }));
     api.use(identityRoutes(db, cookieSecret, { secureCookies, publicMode }));
