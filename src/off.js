@@ -100,4 +100,7 @@ function attachOff(events, db, opts) {
   });
 }
 
-module.exports = { fetchProduct, enrichProduct, needsLookup, attachOff, toFields, USER_AGENT, groupOf };
+// The broad groups, in order, for anything that picks one (the label reader).
+const GROUP_NAMES = [...new Set(GROUPS.map(([, g]) => g))];
+
+module.exports = { fetchProduct, enrichProduct, needsLookup, attachOff, toFields, USER_AGENT, groupOf, GROUP_NAMES };

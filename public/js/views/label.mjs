@@ -1,5 +1,5 @@
 // "Fotografar etiqueta": a photo of the shelf label instead of scanning the product. The barcode is read from the
-// photo on the phone; the agent on the server reads the barcode and the price when it's on (no API key yet = off).
+// photo on the phone; the AI on the server (Grok) reads the barcode, the price and the product when it's on.
 // Then the price form opens with the photo attached (it becomes the price's label photo) and the price filled in.
 import { api, ApiError } from '../api.mjs';
 import { go } from '../app.mjs';
@@ -50,7 +50,8 @@ export async function labelView(el) {
   }
   slot.innerHTML = '';
   msg.innerHTML = `Código <strong>${esc(ean)}</strong>${price ? ` · preço ${formatPrice(price)}` : ''}`;
-  const label = server && (server.name || server.quantity) ? { name: server.name, quantity: server.quantity } : undefined;
+  const label = server && (server.name || server.brand || server.quantity || server.category)
+    ? { name: server.name, brand: server.brand, quantity: server.quantity, category: server.category } : undefined;
   try { await api('scan', { method: 'POST', body: { code: ean, label } }); } catch (err) {
     if (err instanceof ApiError && err.status === 400) { msg.innerHTML = `<span class="error">${esc(err.message)}</span>`; return; }
   }

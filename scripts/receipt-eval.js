@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const Anthropic = require('@anthropic-ai/sdk');
+const { photoReader, capUsd } = require('../src/ai');
 const { openDb, migrate } = require('../src/db');
 const { readReceipt } = require('../src/receipts');
 const { scoreReceipt } = require('../src/receipt-eval');
@@ -18,11 +18,12 @@ const { scoreReceipt } = require('../src/receipt-eval');
   const db = openDb(scratch);
   migrate(db);
   db.prepare("INSERT INTO users (name) VALUES ('eval')").run();
-  const client = new Anthropic();
+  const client = photoReader(); // Grok with XAI_API_KEY, else Claude with ANTHROPIC_API_KEY
+  if (!client) { console.error('no reader: set XAI_API_KEY (or ANTHROPIC_API_KEY)'); process.exit(2); }
   console.log('| receipt | chain | lines right | corrections | total | date |\n|---|---|---|---|---|---|');
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.jpg')).sort()) {
     const expected = JSON.parse(fs.readFileSync(path.join(dir, f.replace(/\.jpg$/, '.json')), 'utf8'));
-    const r = await readReceipt(db, 1, fs.readFileSync(path.join(dir, f)), { client });
+    const r = await readReceipt(db, 1, fs.readFileSync(path.join(dir, f)), { client, capUsd: capUsd() || 5 });
     if (!r.ok) { console.log(`| ${f} | — | failed: ${r.message} | | | |`); continue; }
     const rec = db.prepare('SELECT * FROM receipts WHERE id = ?').get(r.receipt_id);
     const lines = db.prepare('SELECT text, price_cents FROM receipt_lines WHERE receipt_id = ?').all(r.receipt_id);

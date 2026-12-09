@@ -1,9 +1,8 @@
-// Receipt photo → store, date, lines and prices (Claude API vision, structured output).
+// Receipt photo → store, date, lines and prices (AI vision: Grok or Claude, see ai.js; structured output).
 // The photo is only held in memory for the one request and never written anywhere; NIF and card digits are never kept.
 const { z } = require('zod');
 const { spentThisMonth, recordSpend } = require('./matcher/api');
-
-const MODEL = 'claude-opus-5-5';
+const { capUsd: capFromEnv } = require('./ai');
 
 const ReceiptSchema = z.object({
   chain: z.string().nullable(),
@@ -34,28 +33,19 @@ function scrub(text) {
     .trim();
 }
 
-async function readReceipt(db, userId, jpeg, { client, capUsd = process.env.CLAUDE_MONTHLY_CAP_USD || process.env.MATCHER_MONTHLY_CAP_USD, now = new Date() } = {}) {
+async function readReceipt(db, userId, jpeg, { client, capUsd = capFromEnv(), now = new Date() } = {}) {
   const capMicro = Math.round(Number(capUsd) * 1e6);
-  if (!(capMicro > 0)) return { ok: false, message: 'A leitura de talões ainda não está ligada.' };
+  if (!(capMicro > 0) || !client) return { ok: false, message: 'A leitura de talões ainda não está ligada.' };
   if (spentThisMonth(db, now) >= capMicro) return { ok: false, message: 'Limite mensal de leituras atingido. Tenta no próximo mês.' };
-  const { zodOutputFormat } = require('@anthropic-ai/sdk/helpers/zod');
-  let response;
+  let out;
   try {
-    response = await client.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      output_config: { effort: 'medium', format: zodOutputFormat(ReceiptSchema) },
-      messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg.toString('base64') } },
-        { type: 'text', text: INSTRUCTIONS },
-      ] }],
-    });
+    out = await client.readImage({ jpeg, instructions: INSTRUCTIONS, schema: ReceiptSchema, name: 'receipt', maxTokens: 16000, effort: 'medium' });
   } finally {
     jpeg.fill(0); // the photo is dropped right after the request, from memory too
   }
-  recordSpend(db, response.usage || {}, now);
-  if (response.stop_reason === 'refusal' || !response.parsed_output) return { ok: false, message: 'Não foi possível ler o talão. Tenta outra foto, com boa luz.' };
-  const r = response.parsed_output;
+  recordSpend(db, out.usage || {}, now, client.price);
+  if (out.refused || !out.parsed) return { ok: false, message: 'Não foi possível ler o talão. Tenta outra foto, com boa luz.' };
+  const r = out.parsed;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : null;
   const lines = r.lines
     .map((l, i) => ({ position: i + 1, text: scrub(l.text).slice(0, 120), quantity: l.quantity, price_cents: l.price_cents }))

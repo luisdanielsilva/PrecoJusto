@@ -12,10 +12,10 @@ function spentThisMonth(db, now = new Date()) {
   return db.prepare('SELECT micro_usd FROM api_spend WHERE month = ?').pluck().get(month(now)) || 0;
 }
 
-function recordSpend(db, usage, now = new Date()) {
+function recordSpend(db, usage, now = new Date(), price = PRICE) {
   const input = (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
   const output = usage.output_tokens || 0;
-  const micro = Math.round(input * PRICE.input + output * PRICE.output); // tokens × $/M = micro-dollars
+  const micro = Math.round(input * price.input + output * price.output); // tokens × $/M = micro-dollars
   db.prepare(`INSERT INTO api_spend (month, micro_usd, calls, input_tokens, output_tokens) VALUES (?, ?, 1, ?, ?)
     ON CONFLICT (month) DO UPDATE SET micro_usd = micro_usd + excluded.micro_usd, calls = calls + 1,
       input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`)

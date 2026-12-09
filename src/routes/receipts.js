@@ -3,7 +3,8 @@ const { readReceipt } = require('../receipts');
 const { learnLine } = require('../line-map');
 const { checkOutlier, runVerification } = require('../pool');
 
-function receiptRoutes(db, { clientFactory = () => { const Anthropic = require('@anthropic-ai/sdk'); return new Anthropic(); } } = {}) {
+// The photo reader: Grok or Claude, whichever key is set (ai.js); null while off. Tests set app.locals.receiptClient.
+function receiptRoutes(db, { clientFactory = () => require('../ai').photoReader() } = {}) {
   const r = express.Router();
   // The photo arrives, is read, and is gone: it is never written to disk.
   r.post('/receipt', express.raw({ type: ['image/jpeg'], limit: 8 * 1024 * 1024 }), async (req, res) => {
@@ -18,7 +19,7 @@ function receiptRoutes(db, { clientFactory = () => { const Anthropic = require('
     }
   });
   // A shelf-label photo taken instead of scanning: the barcode and price read from it. Never stored here. While the
-  // reader is off (no API key yet), the answer says so and the phone uses the barcode it read itself.
+  // reader is off (no API key or cap), the answer says so and the phone uses the barcode it read itself.
   r.post('/label/read', express.raw({ type: ['image/jpeg'], limit: 8 * 1024 * 1024 }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || req.body.length < 4 || req.body[0] !== 0xff || req.body[1] !== 0xd8) {
       return res.status(400).json({ error: 'not_an_image', message: 'Só aceitamos fotos tiradas na app (JPEG).' });

@@ -1,97 +1,115 @@
-// Shelf-label photo → price (Claude API vision, structured output) — #121.
-// A match verifies the price (verifyByLabel); a mismatch or an unreadable label blocks the boost cents (see boost.js).
+// Shelf-label photos read by the AI (Grok or Claude, see ai.js), structured output — #121.
+// Each photo gives the price, the barcode and what the label says about the product (name, brand, size, group).
+// The price check: a match verifies the price (verifyByLabel); a mismatch or an unreadable label blocks the boost cents
+// (see boost.js). The product: what was read, plus the name a person typed, fills only its EMPTY fields (owner,
+// 2026-12-09), and only when the barcode on the label is this product's (or can't be read).
 const fs = require('node:fs');
 const path = require('node:path');
 const { z } = require('zod');
 const { spentThisMonth, recordSpend } = require('./matcher/api');
 const { PHOTO_DIR } = require('./photos');
+const { aiOn, capUsd: capFromEnv } = require('./ai');
+const { GROUP_NAMES } = require('./off');
 
-const MODEL = 'claude-opus-5-5';
+const PRICE_RULES = `The main selling price is the large price for one unit. Ignore the price per kg/litre, any "antes"/old price, and
+loyalty-card or "leve 2" multi-buy prices unless they are the only price shown.`;
+const PRODUCT_RULES = `- name: the product name as printed on the label, in Portuguese, without the brand and size (e.g. "Leite UHT meio-gordo"), or null;
+- brand: the brand as printed, or null;
+- quantity: the package size as printed (e.g. "1 L", "500 g", "6 x 33 cl", "10 un"), or null;
+- category: the one group from this list the product belongs to, or null if none fits: ${GROUP_NAMES.join(', ')}.
+Never guess: anything you cannot read clearly is null. Never guess barcode digits.`;
+
 const LabelSchema = z.object({
   readable: z.boolean(),
   price_cents: z.number().int().nullable(),
+  ean: z.string().nullable(),
+  name: z.string().nullable(),
+  brand: z.string().nullable(),
+  quantity: z.string().nullable(),
+  category: z.enum(GROUP_NAMES).nullable(),
 });
-const INSTRUCTIONS = `This is a photo of a price label on a Portuguese supermarket shelf. Return:
+const instructionsFor = (product) => `This is a photo of a price label on a Portuguese supermarket shelf. Return:
 - readable: true only if you can clearly read the main selling price of the product;
-- price_cents: that price in euro cents (e.g. "1,29 €" → 129), or null.
-The main selling price is the large price for one unit. Ignore the price per kg/litre, any "antes"/old price, and loyalty-card
-or "leve 2" multi-buy prices unless they are the only price shown. If unsure, set readable to false.`;
+- price_cents: that price in euro cents (e.g. "1,29 €" → 129), or null;
+- ean: the barcode number printed on the label (the digits under the barcode, usually 13 or 8), digits only, or null;
+${PRODUCT_RULES}
+${PRICE_RULES}${product && product.name ? `
+The person who saved this price calls the product: "${String(product.name).replace(/"/g, "'").slice(0, 120)}". Use it to understand
+what the product is, but report the label's own words.` : ''}`;
+const INSTRUCTIONS = instructionsFor(null);
 
 const capMicro = (capUsd) => Math.round(Number(capUsd) * 1e6);
-const capFromEnv = () => process.env.CLAUDE_MONTHLY_CAP_USD || process.env.MATCHER_MONTHLY_CAP_USD;
 // Reading is on when an API key and a monthly cap are set. While it is off, label photos are not held back.
-const labelReadingOn = (env = process.env) => Boolean(env.ANTHROPIC_API_KEY) && capMicro(env.CLAUDE_MONTHLY_CAP_USD || env.MATCHER_MONTHLY_CAP_USD) > 0;
+const labelReadingOn = aiOn;
+
+const clip = (v, max) => (typeof v === 'string' && v.trim().length >= 2 ? v.trim().replace(/\s+/g, ' ').slice(0, max) : null);
+function readProduct(r) {
+  const { normalise } = require('./barcode');
+  const code = r && r.ean ? normalise(r.ean) : null; // a misread digit fails the check digit and is dropped
+  return {
+    ean: code && code.ok ? code.ean : null,
+    name: clip(r && r.name, 120),
+    brand: clip(r && r.brand, 60),
+    quantity: clip(r && r.quantity, 30),
+    category: r && GROUP_NAMES.includes(r.category) ? r.category : null,
+  };
+}
+const goodPrice = (r) => (r && Number.isInteger(r.price_cents) && r.price_cents > 0 && r.price_cents <= 50000 ? r.price_cents : null);
+
+// Only empty fields, never what a person typed or Open Food Facts gave. The name stays open to OFF's (name_source NULL).
+function describeProduct(db, ean, d) {
+  return db.prepare(`UPDATE products SET name = COALESCE(name, @name), brand = COALESCE(brand, @brand),
+    quantity = COALESCE(quantity, @quantity), category_group = COALESCE(category_group, @category) WHERE ean = @ean
+    AND ((name IS NULL AND @name IS NOT NULL) OR (brand IS NULL AND @brand IS NOT NULL)
+      OR (quantity IS NULL AND @quantity IS NOT NULL) OR (category_group IS NULL AND @category IS NOT NULL))`)
+    .run({ ean, name: d.name, brand: d.brand, quantity: d.quantity, category: d.category }).changes;
+}
 
 async function readLabel(db, id, { client, capUsd = capFromEnv(), dir = PHOTO_DIR, now = new Date() } = {}) {
   const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!p || p.proof !== 'label_photo' || !p.photo_path || p.label_check || p.photo_dupe_of) return { ok: false, reason: 'nothing to read' };
   const cap = capMicro(capUsd);
-  if (!(cap > 0)) return { ok: false, reason: 'label reading is off' };
+  if (!(cap > 0) || !client) return { ok: false, reason: 'label reading is off' };
   if (spentThisMonth(db, now) >= cap) return { ok: false, reason: 'monthly cap reached' };
   let jpeg;
   try { jpeg = fs.readFileSync(path.join(dir, path.basename(p.photo_path))); } catch { return { ok: false, reason: 'photo missing' }; }
-  const { zodOutputFormat } = require('@anthropic-ai/sdk/helpers/zod');
-  const response = await client.messages.parse({
-    model: MODEL,
-    max_tokens: 2000,
-    output_config: { effort: 'low', format: zodOutputFormat(LabelSchema) },
-    messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg.toString('base64') } },
-      { type: 'text', text: INSTRUCTIONS },
-    ] }],
-  });
-  recordSpend(db, response.usage || {}, now);
-  const r = response.stop_reason === 'refusal' ? null : response.parsed_output;
-  const read = r && r.readable && Number.isInteger(r.price_cents) && r.price_cents > 0 && r.price_cents <= 50000 ? r.price_cents : null;
+  const product = db.prepare('SELECT name FROM products WHERE ean = ?').get(p.ean);
+  const out = await client.readImage({ jpeg, instructions: instructionsFor(product), schema: LabelSchema, name: 'label', maxTokens: 4000 });
+  recordSpend(db, out.usage || {}, now, client.price);
+  const r = out.parsed;
+  const read = r && r.readable ? goodPrice(r) : null;
   const check = read == null ? 'unreadable' : read === p.price_cents ? 'match' : 'mismatch';
   db.prepare('UPDATE purchases SET label_read_cents = ?, label_check = ? WHERE id = ?').run(read, check, id);
+  const d = readProduct(r);
+  // A label of another product (its barcode reads, and it isn't this one) says nothing about this product.
+  const described = r && (!d.ean || d.ean === p.ean) ? describeProduct(db, p.ean, d) > 0 : false;
   if (check === 'match') {
     const pool = require('./pool');
     if (p.status === 'pending') pool.verifyByLabel(db, id, read);
     else if (p.status === 'verified') require('./points').awardFor(db, id); // cents held back until the read: award them now
   }
-  return { ok: true, check, read_cents: read, typed_cents: p.price_cents };
+  return { ok: true, check, read_cents: read, typed_cents: p.price_cents, label_ean: d.ean, described };
 }
 
 // A shelf-label photo taken INSTEAD of scanning (owner, 2026-12-06): read the barcode digits and the price from it.
 // The photo is read and dropped here (it is kept only if the person then saves the price, as the label photo).
-const ScanSchema = z.object({
-  readable: z.boolean(),
-  ean: z.string().nullable(),
-  price_cents: z.number().int().nullable(),
-  name: z.string().nullable(),
-  quantity: z.string().nullable(),
-});
+const ScanSchema = LabelSchema;
 const SCAN_INSTRUCTIONS = `This is a photo of a price label on a Portuguese supermarket shelf. Return:
 - ean: the product's barcode number printed on the label (the digits under the barcode, usually 13 or 8 digits), digits only, or null;
 - price_cents: the main selling price in euro cents (e.g. "1,29 €" → 129), or null;
-- name: the product name as printed on the label (brand included if shown), or null;
-- quantity: the package size as printed (e.g. "1 L", "500 g", "6 x 33 cl", "10 un"), or null;
-- readable: false if you can read neither.
-The main selling price is the large price for one unit. Ignore the price per kg/litre, any "antes"/old price, and loyalty-card
-or "leve 2" multi-buy prices unless they are the only price shown. Never guess digits: if unsure of the barcode, null.`;
+${PRODUCT_RULES}
+- readable: false if you can read neither the barcode nor the price.
+${PRICE_RULES}`;
 
 async function readLabelImage(db, jpeg, { client, capUsd = capFromEnv(), now = new Date() } = {}) {
   const cap = capMicro(capUsd);
   if (!(cap > 0) || !client) return { ok: false, reader: 'off' };
   if (spentThisMonth(db, now) >= cap) return { ok: false, reader: 'cap' };
-  const { zodOutputFormat } = require('@anthropic-ai/sdk/helpers/zod');
-  const response = await client.messages.parse({
-    model: MODEL,
-    max_tokens: 2000,
-    output_config: { effort: 'low', format: zodOutputFormat(ScanSchema) },
-    messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg.toString('base64') } },
-      { type: 'text', text: SCAN_INSTRUCTIONS },
-    ] }],
-  });
-  recordSpend(db, response.usage || {}, now);
-  const r = response.stop_reason === 'refusal' ? null : response.parsed_output;
-  const { normalise } = require('./barcode');
-  const code = r && r.ean ? normalise(r.ean) : null; // a misread digit fails the check digit and is dropped
-  const price = r && Number.isInteger(r.price_cents) && r.price_cents > 0 && r.price_cents <= 50000 ? r.price_cents : null;
-  const text = (v, max) => (r && typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, max) : null);
-  return { ok: true, reader: 'on', ean: code && code.ok ? code.ean : null, price_cents: price, name: text(r && r.name, 120), quantity: text(r && r.quantity, 30) };
+  const out = await client.readImage({ jpeg, instructions: SCAN_INSTRUCTIONS, schema: ScanSchema, name: 'label', maxTokens: 4000 });
+  recordSpend(db, out.usage || {}, now, client.price);
+  const r = out.parsed;
+  const d = readProduct(r);
+  return { ok: true, reader: 'on', ean: d.ean, price_cents: goodPrice(r), name: d.name, brand: d.brand, quantity: d.quantity, category: d.category };
 }
 
 // The job: every label photo not read yet (oldest first), within the monthly cap.
@@ -99,13 +117,14 @@ async function readPendingLabels(db, { client, limit = 50, ...opts } = {}) {
   const ids = db.prepare(`SELECT id FROM purchases WHERE proof = 'label_photo' AND photo_path IS NOT NULL AND label_check IS NULL
     AND photo_dupe_of IS NULL
     AND deleted_at IS NULL AND status != 'flagged' ORDER BY id LIMIT ?`).pluck().all(limit);
-  const counts = { read: 0, match: 0, mismatch: 0, unreadable: 0, skipped: 0 };
+  const counts = { read: 0, match: 0, mismatch: 0, unreadable: 0, described: 0, skipped: 0 };
   for (const id of ids) {
     const r = await readLabel(db, id, { client, ...opts });
     if (!r.ok) { counts.skipped++; if (/cap|off/.test(r.reason)) break; continue; }
     counts.read++; counts[r.check]++;
+    if (r.described) counts.described++;
   }
   return counts;
 }
 
-module.exports = { readLabel, readPendingLabels, labelReadingOn, LabelSchema, INSTRUCTIONS, MODEL, readLabelImage };
+module.exports = { readLabel, readPendingLabels, labelReadingOn, describeProduct, LabelSchema, INSTRUCTIONS, instructionsFor, readLabelImage };
