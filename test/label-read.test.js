@@ -130,14 +130,27 @@ test('the label describes the product: empty fields only, the typed name kept an
   assert.deepStrictEqual(p, { name: 'leite da vaca', name_source: 'user', brand: 'Mimosa', quantity: '1 L', category_group: 'Leite' }, 'the typed name stays');
 });
 
-test('a label of another product (its barcode reads differently) leaves this product alone; a group not on the list is dropped', async (t) => {
+test('a label of another product (its barcode reads differently) never verifies and leaves this product alone; a group not on the list is dropped', async (t) => {
   const ctx = await setup(t);
   ctx.db.prepare("INSERT INTO products (ean) VALUES ('5601312078753')").run();
   const id = ctx.price({ ean: '5601312078753', cents: 85 });
   const r = await readLabel(ctx.db, id, { client: fakeClient({ readable: true, price_cents: 85, ean: '4006381333931', name: 'Lápis', brand: 'Stabilo' }), ...ctx.opts });
-  assert.deepStrictEqual([r.check, r.label_ean, r.described], ['match', '4006381333931', false]);
+  assert.deepStrictEqual([r.check, r.label_ean, r.described], ['mismatch', '4006381333931', false], 'same price, other product: never verifies');
+  assert.strictEqual(ctx.row(id).status, 'pending');
   assert.deepStrictEqual(ctx.db.prepare('SELECT name, brand FROM products WHERE ean = ?').get('5601312078753'), { name: null, brand: null });
   const id2 = ctx.price({ ean: '1000000000010', cents: 85 });
   await readLabel(ctx.db, id2, { client: fakeClient({ readable: true, price_cents: 85, category: 'Ferramentas' }), ...ctx.opts });
   assert.strictEqual(ctx.db.prepare("SELECT category_group FROM products WHERE ean = '1000000000010'").pluck().get(), null);
+});
+
+test('the instructions ask for the price with VAT, never the s/IVA one (cash & carry labels)', () => {
+  const { instructionsFor } = require('../src/label-read');
+  assert.match(instructionsFor(null), /vat_included_cents: .*s\/IVA/s);
+});
+
+test('cash & carry: the price with VAT is the one checked, not the large s/IVA one', async (t) => {
+  const ctx = await setup(t);
+  const id = ctx.price({ ean: '1000000000011', cents: 202 });
+  const r = await readLabel(ctx.db, id, { client: fakeClient({ readable: true, price_cents: 164, vat_included_cents: 202 }), ...ctx.opts });
+  assert.deepStrictEqual([r.check, r.read_cents], ['match', 202]);
 });

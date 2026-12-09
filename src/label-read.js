@@ -12,7 +12,10 @@ const { aiOn, capUsd: capFromEnv } = require('./ai');
 const { GROUP_NAMES } = require('./off');
 
 const PRICE_RULES = `The main selling price is the large price for one unit. Ignore the price per kg/litre, any "antes"/old price, and
-loyalty-card or "leve 2" multi-buy prices unless they are the only price shown.`;
+loyalty-card, "leve 2" or "a partir de N un" quantity prices unless they are the only price shown.
+- vat_included_cents: cash & carry labels (Recheio, Makro) print the price WITHOUT VAT large ("s/IVA") and the price WITH VAT in
+  small print ("Preço por UN c/IVA 23% 2,02 €"). If the label shows a price marked c/IVA, com IVA or IVA incluído for one unit,
+  return that price in euro cents here (e.g. 202), else null. Read the small print carefully.`;
 const PRODUCT_RULES = `- name: the product name as printed on the label, in Portuguese, without the brand and size (e.g. "Leite UHT meio-gordo"), or null;
 - brand: the brand as printed, or null;
 - quantity: the package size as printed (e.g. "1 L", "500 g", "6 x 33 cl", "10 un"), or null;
@@ -22,6 +25,7 @@ Never guess: anything you cannot read clearly is null. Never guess barcode digit
 const LabelSchema = z.object({
   readable: z.boolean(),
   price_cents: z.number().int().nullable(),
+  vat_included_cents: z.number().int().nullable(),
   ean: z.string().nullable(),
   name: z.string().nullable(),
   brand: z.string().nullable(),
@@ -54,7 +58,9 @@ function readProduct(r) {
     category: r && GROUP_NAMES.includes(r.category) ? r.category : null,
   };
 }
-const goodPrice = (r) => (r && Number.isInteger(r.price_cents) && r.price_cents > 0 && r.price_cents <= 50000 ? r.price_cents : null);
+const okCents = (c) => (Number.isInteger(c) && c > 0 && c <= 50000 ? c : null);
+// The price paid: the one marked with VAT when the label shows it (cash & carry), else the main price.
+const goodPrice = (r) => (r ? okCents(r.vat_included_cents) ?? okCents(r.price_cents) : null);
 
 // Only empty fields, never what a person typed or Open Food Facts gave. The name stays open to OFF's (name_source NULL).
 function describeProduct(db, ean, d) {
@@ -83,11 +89,14 @@ async function readLabel(db, id, { client, capUsd = capFromEnv(), dir = PHOTO_DI
 function applyRead(db, p, r) {
   const { id } = p;
   const read = r && r.readable ? goodPrice(r) : null;
-  const check = read == null ? 'unreadable' : read === p.price_cents ? 'match' : 'mismatch';
-  db.prepare('UPDATE purchases SET label_read_cents = ?, label_check = ? WHERE id = ?').run(read, check, id);
   const d = readProduct(r);
-  // A label of another product (its barcode reads, and it isn't this one) says nothing about this product.
-  const described = r && (!d.ean || d.ean === p.ean) ? describeProduct(db, p.ean, d) > 0 : false;
+  // A label whose barcode reads as another product never verifies this price, even at the same price (owner's test,
+  // 2026-12-09: a Bocage label on a Mundi price).
+  const otherProduct = Boolean(d.ean && d.ean !== p.ean);
+  const check = read == null ? 'unreadable' : read === p.price_cents && !otherProduct ? 'match' : 'mismatch';
+  db.prepare('UPDATE purchases SET label_read_cents = ?, label_check = ? WHERE id = ?').run(read, check, id);
+  // ...and says nothing about this product.
+  const described = r && !otherProduct ? describeProduct(db, p.ean, d) > 0 : false;
   if (check === 'match') {
     const pool = require('./pool');
     if (p.status === 'pending') pool.verifyByLabel(db, id, read);
@@ -136,7 +145,9 @@ function useEarlierRead(db, purchaseId, jpeg) {
   if (!row) return null;
   db.prepare('DELETE FROM label_reads WHERE user_id = ? AND sha256 = ?').run(p.user_id, hash);
   let r = null;
-  try { r = LabelSchema.parse(JSON.parse(row.result)); } catch { return null; }
+  // A field added since the read was kept counts as not read (null).
+  const blank = Object.fromEntries(Object.keys(LabelSchema.shape).map((k) => [k, null]));
+  try { r = LabelSchema.parse({ ...blank, ...JSON.parse(row.result) }); } catch { return null; }
   return applyRead(db, p, r);
 }
 
