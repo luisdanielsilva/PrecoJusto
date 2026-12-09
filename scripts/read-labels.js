@@ -11,7 +11,6 @@ const db = openDb();
 migrate(db);
 recordJob(db, 'label-read', async () => {
   if (!labelReadingOn()) return { result: 'skipped', note: 'label reading is off (no API key or cap)' };
-  const Anthropic = require('@anthropic-ai/sdk');
-  const counts = await readPendingLabels(db, { client: new Anthropic() });
+  const counts = await readPendingLabels(db, { client: require('../src/ai').photoReader() });
   return { result: counts.read ? 'ok' : 'skipped', counts };
 }).then((r) => console.log(JSON.stringify(r))).catch((err) => { console.error(err.message); process.exitCode = 1; }).finally(() => { db.close(); release(); });

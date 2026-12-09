@@ -23,7 +23,8 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre�
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
 - Tests: `node --test`, run with `npm test`. All 333 pass (1 network test skipped).
 - Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **045**. They are applied at start-up by `src/db.js`.
-- Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher, receipt reading, label-photo reading, weekly bot. All of it shares one monthly cap (`CLAUDE_MONTHLY_CAP_USD`), tracked in `api_spend`. **It is currently OFF: there is no API key on the server yet** (owner decision).
+- **Photo reading by Grok** (owner, 2026-12-09, `src/ai.js`): label photos and receipts are read by xAI's Grok (Responses API, strict JSON schema, `XAI_MODEL` default `grok-4.7`) when `XAI_API_KEY` is set; Claude (`ANTHROPIC_API_KEY`) is only the fallback reader. One monthly cap, `AI_MONTHLY_CAP_USD` (owner: **2**; older `CLAUDE_`/`MATCHER_` names still work), tracked in `api_spend` at the model's rate. Off without a key or a cap.
+- Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher and weekly bot only, **off** (no key; owner: photos only on Grok for now).
 - Email: Resend SMTP through nodemailer (`src/mail.js`), sending from `Preços <precos@singleuseapps.com>`.
 - Web push: VAPID keys, with the `web-push` library.
 - Other dependencies: zod 4 and jpeg-js (perceptual hash of label photos).
@@ -107,7 +108,8 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 - Email: Resend through the existing SMTP setup.
 - Receipt photos are deleted right after reading. Label photos are deleted 30 days after verification, or 60 days after upload if never verified.
 - The basket index uses national brands only at first. Missions earn points only.
-- **Claude API: not yet.** The owner will add a key and a monthly cap later.
+- **AI: Grok for photos only** (2026-12-09): label photos (both flows) and receipts. Package photos are not read. The matcher and the weekly bot stay on Claude, off.
+- **A label describes its product** (2026-12-09, `src/label-read.js`): every label read returns price, barcode, name, brand, size and group (`category_group`, from the fixed list in `src/off.js`). It fills only **empty** product fields, never a typed or Open Food Facts value, and only when the label's barcode is the product's (or unreadable). The name a person typed is sent with the photo as context (the label job, every 15 min).
 - **The 500 € Braga boost starts later**, when there are users (`node scripts/boost.js start --until YYYY-MM-DD`).
 - **Payout method (#124): decided later**, with an accountant first. The report is ready (`scripts/payout-report.js`).
 - Top contributor of the month: the job proposes a winner and the owner approves by hand (`scripts/top-contributor.js approve YYYY-MM`).
@@ -134,7 +136,7 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 
 1. iPhone checks as the app gets used: #8, #13, #14, #19, #20, #22, #47, #49, #61, #66, #92. The owner has scanned and searched successfully on an iPhone.
 2. The price MCP (#23). It unblocks the matcher (#32–#34, #37) and the daily tracker reports (#45, #46, #55).
-3. The Anthropic API key and cap. It unblocks #76, #85, #87, #113 and #121, plus the test sets:
+3. The xAI (Grok) key in the live `.env` (`XAI_API_KEY`; the cap `AI_MONTHLY_CAP_USD=2` is set). It unblocks #85, #87 and #121 (#76 and #113 stay on Claude, off), plus the test sets:
    - 5 real receipts (#88);
    - 10 label photos named `<cents>.jpg` (#121).
 4. Approve the Braga basket once there are enough verified prices (#104).

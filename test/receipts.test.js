@@ -17,9 +17,10 @@ const parsed = {
     { text: 'CONTRIBUINTE 123456789', quantity: null, price_cents: 0 },
   ],
 };
+// A fake photo reader (the ai.js interface): records each request, answers with `output`.
 function fakeClient(output = parsed, extra = {}) {
   const calls = [];
-  return { calls, messages: { parse: async (p) => { calls.push(p); return { parsed_output: output, usage: { input_tokens: 3000, output_tokens: 500 }, stop_reason: 'end_turn', ...extra }; } } };
+  return { calls, price: { input: 2, output: 6 }, readImage: async (p) => { calls.push({ ...p, jpeg: Buffer.from(p.jpeg) }); return { parsed: output, usage: { input_tokens: 3000, output_tokens: 500 }, refused: false, ...extra }; } };
 }
 const photo = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('fake receipt image'), Buffer.from([0xff, 0xd9])]);
 
@@ -46,18 +47,18 @@ test('a receipt photo becomes store, date and lines; nothing personal is stored;
   assert.deepStrictEqual(body.lines.map((l) => l.text), ['LEITE MG MIMOSA 1L', 'PAO FORMA', 'AZEITE GALLO 75CL']);
   const everything = JSON.stringify(ctx.db.prepare('SELECT * FROM receipts').all()) + JSON.stringify(ctx.db.prepare('SELECT * FROM receipt_lines').all());
   assert.doesNotMatch(everything, /500100144|123456789|4321/);
-  // the request: Opus 5.5, the image, structured output
+  // the request: the image, the instructions, the receipt schema
   const p = client.calls[0];
-  assert.strictEqual(p.model, 'claude-opus-5-5');
-  assert.strictEqual(p.messages[0].content[0].type, 'image');
-  assert.strictEqual(p.output_config.format.type, 'json_schema');
+  assert.strictEqual(p.jpeg[0], 0xff);
+  assert.match(p.instructions, /receipt/);
+  assert.ok(p.schema.shape.lines);
   assert.ok(!fs.existsSync(ctx.app.locals.photoDir) || fs.readdirSync(ctx.app.locals.photoDir).length === 0, 'no photo stored');
   assert.ok(fs.readdirSync(os.tmpdir()).length <= before + 1, 'no temp file left behind');
 });
 
 test('not configured, over the cap, a refusal, or not a JPEG → nothing stored', async (t) => {
   const ctx = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
-  ctx.app.locals.receiptClient = fakeClient(null, { stop_reason: 'refusal' });
+  ctx.app.locals.receiptClient = fakeClient(null, { refused: true });
   const send = (body) => fetch(`${ctx.base}/api/receipt`, { method: 'POST', headers: { 'content-type': 'image/jpeg', ...A.headers }, body });
   assert.strictEqual((await send(photo())).status, 422, 'not configured');
   process.env.CLAUDE_MONTHLY_CAP_USD = '5';

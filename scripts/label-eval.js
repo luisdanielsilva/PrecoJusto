@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const Anthropic = require('@anthropic-ai/sdk');
+const { photoReader, capUsd } = require('../src/ai');
 const { openDb, migrate } = require('../src/db');
 const { readLabel } = require('../src/label-read');
 
@@ -19,7 +19,8 @@ const { readLabel } = require('../src/label-read');
   db.prepare("INSERT INTO users (name) VALUES ('eval')").run();
   db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('e', 'Eval', 'Eval', 0, 0)").run();
   db.prepare("INSERT INTO products (ean, name) VALUES ('0000000000000', 'eval')").run();
-  const client = new Anthropic();
+  const client = photoReader(); // Grok with XAI_API_KEY, else Claude with ANTHROPIC_API_KEY
+  if (!client) { console.error('no reader: set XAI_API_KEY (or ANTHROPIC_API_KEY)'); process.exit(2); }
   let right = 0, n = 0;
   console.log('| photo | true | read | result |\n|---|---|---|---|');
   for (const f of fs.readdirSync(dir).filter((x) => /^\d+(-.*)?\.jpe?g$/i.test(x)).sort()) {
@@ -27,7 +28,7 @@ const { readLabel } = require('../src/label-read');
     fs.copyFileSync(path.join(dir, f), path.join(tmp, f));
     const id = db.prepare(`INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day, proof, photo_path)
       VALUES (?, 1, '0000000000000', 'e', ?, '2026-01-01', 'label_photo', ?)`).run(`eval-${f}-xxxxxxxx`, truth, f).lastInsertRowid;
-    const r = await readLabel(db, id, { client, dir: tmp, capUsd: process.env.CLAUDE_MONTHLY_CAP_USD || '5' });
+    const r = await readLabel(db, id, { client, dir: tmp, capUsd: capUsd() || 5 });
     n++; if (r.check === 'match') right++;
     console.log(`| ${f} | ${truth} | ${r.read_cents ?? '—'} | ${r.ok ? r.check : r.reason} |`);
   }
