@@ -19,7 +19,7 @@ const { readLabel } = require('../src/label-read');
   db.prepare("INSERT INTO users (name) VALUES ('eval')").run();
   db.prepare("INSERT INTO stores (id, chain, name, lat, lon) VALUES ('e', 'Eval', 'Eval', 0, 0)").run();
   db.prepare("INSERT INTO products (ean, name) VALUES ('0000000000000', 'eval')").run();
-  const client = photoReader(); // Grok with XAI_API_KEY, else Claude with ANTHROPIC_API_KEY
+  const client = photoReader(); // the configured provider (src/ai.js: AI_PROVIDER, AI_MODEL, ...)
   if (!client) { console.error('no reader: set XAI_API_KEY (or ANTHROPIC_API_KEY)'); process.exit(2); }
   let right = 0, n = 0;
   console.log('| photo | true | read | result |\n|---|---|---|---|');

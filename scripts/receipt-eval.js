@@ -18,7 +18,7 @@ const { scoreReceipt } = require('../src/receipt-eval');
   const db = openDb(scratch);
   migrate(db);
   db.prepare("INSERT INTO users (name) VALUES ('eval')").run();
-  const client = photoReader(); // Grok with XAI_API_KEY, else Claude with ANTHROPIC_API_KEY
+  const client = photoReader(); // the configured provider (src/ai.js: AI_PROVIDER, AI_MODEL, ...)
   if (!client) { console.error('no reader: set XAI_API_KEY (or ANTHROPIC_API_KEY)'); process.exit(2); }
   console.log('| receipt | chain | lines right | corrections | total | date |\n|---|---|---|---|---|---|');
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.jpg')).sort()) {
