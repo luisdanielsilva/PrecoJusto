@@ -35,10 +35,13 @@ below.
 ## 📍 Where Things Stand (2026-12-10): start here
 
 > This plan was written on 2026-12-03, before the build. This section and
-> **Open Points** at the end say where things are now. The working notes
-> for whoever continues the build, person or LLM, are in **`CLAUDE.md`**.
-> Read that first: it has the rules, the server facts and every decision
-> made since, with its date.
+> **Open Points** at the end say where things are now. The plan gives the
+> why and the overview; the details are in two other files:
+>
+> | File | What it has |
+> |---|---|
+> | [`AGENTS.md`](AGENTS.md) | The short entry point for any coding agent or LLM: where to start and the rules that matter most |
+> | [`CLAUDE.md`](CLAUDE.md) | The full working notes, for any LLM despite the name: stack, code layout, how to run, test and deploy, server facts, every decision made since this plan (with its date), the owner's to-do list, and things to know |
 
 **Live:** <https://www.singleuseapps.com/precojusto/>. It's a public
 website with email sign-in (a link, or a 6-digit code), installable on
@@ -75,8 +78,8 @@ see `src/ai.js`): xAI, Anthropic, OpenAI, Gemini, OpenRouter, Mistral,
 Ollama, or any OpenAI-compatible server. It runs live on Grok
 (`grok-4.3`), with one monthly cap of 2 USD for all reads.
 
-**Decided and built since this plan** (details and dates in `CLAUDE.md`
-→ *Decisions already made*):
+**Decided and built since this plan** (details and dates in
+[`CLAUDE.md`](CLAUDE.md) → *Decisions already made*):
 - Public site with email sign-in instead of Tailscale; admin access for
   the owner.
 - **Open Prices** (prices.openfoodfacts.org) shown on a product only
@@ -100,18 +103,14 @@ Ollama, or any OpenAI-compatible server. It runs live on Grok
 - **Every product scanned successfully is kept**, priced or not, for
   statistics over time.
 
-**How to continue:** read `CLAUDE.md`, then this file. In short:
-- **Never commit** secrets (`.env`), databases, photos, receipts, logs,
-  real names, emails or server IPs. The repo is public.
-- Everything a person sees is **pt-PT**.
-- Test against a scratch database (`tools/devserver.sh`), never the
-  live one.
-- After a UI change, take a phone-width screenshot (`tools/ui-shot.js`)
-  and check it.
-- One branch per change, then `tools/ship.sh "<title>" <body-file>
-  deploy`. It refuses to ship if a test fails, merges, deploys and
-  rolls back on failure.
-- Never scrape Continente.
+**How to continue:** start with [`AGENTS.md`](AGENTS.md). It covers the
+rules (no secrets or personal data in this public repo, pt-PT, a scratch
+database for tests, never scrape Continente) and points to the next
+files. The full details are in [`CLAUDE.md`](CLAUDE.md):
+- *Running, testing, deploying:* the `tools/ship.sh` workflow, which
+  tests, merges, deploys and rolls back.
+- *Server facts.*
+- *Things to know.*
 
 ---
 
@@ -262,7 +261,8 @@ notifications are **for contributors only**.
 | `notification_settings` | `user_id` · `channel` · `enabled` · `quiet_from` · `quiet_to` | One row per user and channel |
 
 - This is the original design. The real schema is the numbered
-  migrations in `migrations/` (latest: 047).
+  migrations in `migrations/` (latest: 047). [`CLAUDE.md`](CLAUDE.md)
+  explains the tables added since, decision by decision.
 - Unit prices are worked out from the size text on the phone
   (`public/js/unit-price.mjs`), not stored.
 
@@ -283,9 +283,9 @@ notifications are **for contributors only**.
 | GET | `/api/pending` | Matcher work list (local only) |
 
 The server listens on `127.0.0.1` only; nginx serves it publicly at
-`/precojusto/`. This table is the original Part 1 design; the routes
-that exist now are in `src/routes/`, and the live database schema is in
-`migrations/`.
+`/precojusto/`. This table is the original Part 1 design. For what
+exists now, see [`CLAUDE.md`](CLAUDE.md) → *Layout*, the routes in
+`src/routes/` and the database schema in `migrations/`.
 
 ---
 
@@ -538,6 +538,9 @@ shoppers).
 ---
 
 ## ❓ Open Points (2026-12-10)
+
+*Kept in step with [`CLAUDE.md`](CLAUDE.md) → **Owner to-do**. Each
+issue's last comment on GitHub says what it is waiting for.*
 
 **Answered since the plan:** the email sender is
 `precos@singleuseapps.com` (question 2); the native app is "not for
