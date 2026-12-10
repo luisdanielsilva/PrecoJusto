@@ -8,6 +8,7 @@ The rules that matter most:
 - Never commit `.env`, databases, photos, receipts, logs, real names, email addresses or server IPs. The repo is public.
 - Everything a person sees is pt-PT.
 - Test against a scratch database (`tools/devserver.sh`), never the live one.
-- One branch per change, shipped with `tools/ship.sh "<title>" <body-file> deploy` (tests must pass).
+- One branch per change, shipped with [`tools/ship.sh`](tools/ship.sh) `"<title>" <body-file> deploy`: it tests, commits,
+  opens and squash-merges a pull request, and deploys (rolling back on failure). Read it before the first use.
 - After a UI change, take a phone-width screenshot (`tools/ui-shot.js`) and look at it.
 - Never scrape Continente (it answers with a bot challenge; getting past it was ruled out).

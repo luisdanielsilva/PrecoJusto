@@ -42,6 +42,7 @@ below.
 > |---|---|
 > | [`AGENTS.md`](AGENTS.md) | The short entry point for any coding agent or LLM: where to start and the rules that matter most |
 > | [`CLAUDE.md`](CLAUDE.md) | The full working notes, for any LLM despite the name: stack, code layout, how to run, test and deploy, server facts, every decision made since this plan (with its date), the owner's to-do list, and things to know |
+> | [`tools/ship.sh`](tools/ship.sh) | How every change ships: `tools/ship.sh "<title>" <body-file> [deploy]`, run on a branch (never on `main`). It runs all the tests and refuses to ship if any fails. Then it commits everything on the branch, opens a GitHub pull request, squash-merges it and updates `main`. With `deploy` it also runs [`scripts/deploy.sh`](scripts/deploy.sh), which backs up the database, installs, checks `/health` and rolls back on failure |
 
 **Live:** <https://www.singleuseapps.com/precojusto/>. It's a public
 website with email sign-in (a link, or a 6-digit code), installable on
@@ -107,8 +108,9 @@ Ollama, or any OpenAI-compatible server. It runs live on Grok
 rules (no secrets or personal data in this public repo, pt-PT, a scratch
 database for tests, never scrape Continente) and points to the next
 files. The full details are in [`CLAUDE.md`](CLAUDE.md):
-- *Running, testing, deploying:* the `tools/ship.sh` workflow, which
-  tests, merges, deploys and rolls back.
+- *Running, testing, deploying:* every change ships with
+  [`tools/ship.sh`](tools/ship.sh) (see the table above). Write the pull
+  request body to a file with a heredoc first; `printf` breaks on `%`.
 - *Server facts.*
 - *Things to know.*
 
