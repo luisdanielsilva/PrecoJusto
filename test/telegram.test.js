@@ -28,39 +28,38 @@ function addPrice(db, ean, userId, cents) {
   return db.prepare("INSERT INTO purchases (client_id, user_id, ean, store_id, price_cents, day) VALUES (?, ?, ?, 's1', ?, '2026-12-07')").run(`c${userId}-${cents}`, userId, ean, cents).lastInsertRowid;
 }
 
-test('a new product is announced with its first price and the alias of who added it (never their name, email or shop)', async () => {
+test('a new product is announced with its first saved price and the alias of who saved it (never their name, email or shop)', async () => {
   const { db, events, sent } = setup();
   db.prepare("INSERT INTO users (name, alias, email) VALUES ('Luís', 'Poupador', 'l@example.com')").run();
   db.prepare("INSERT INTO users (name, alias, email) VALUES ('Rui', 'Outro', 'r@example.com')").run();
   db.prepare("INSERT INTO products (ean) VALUES ('5601312002888')").run();
   events.emit('product:created', { ean: '5601312002888' }, { userId: 1 });
   events.emit('product:off-done', '5601312002888');
-  await tick();
-  assert.strictEqual(sent.length, 0, 'waits for the price');
-  events.emit('purchase:created', addPrice(db, '5601312002888', 2, 50));
-  await tick();
-  assert.strictEqual(sent.length, 0, 'only the price of who added it');
+  await tick(80);
+  assert.strictEqual(sent.length, 0, 'a scan alone sends nothing');
   db.prepare("UPDATE products SET name = 'Leite <Meio> Gordo', brand = 'Mimosa', quantity = '1 L', off_status = 'found' WHERE ean = '5601312002888'").run();
   const id = addPrice(db, '5601312002888', 1, 95);
   events.emit('purchase:created', id);
   events.emit('purchase:created', id);
+  events.emit('purchase:created', addPrice(db, '5601312002888', 2, 99));
   await tick();
-  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent.length, 1, 'once, with the first price');
   assert.strictEqual(sent[0].url, 'https://api.telegram.org/botT0K/sendMessage');
   assert.strictEqual(sent[0].body.chat_id, '42');
   assert.match(sent[0].body.text, /<b>Leite &lt;Meio&gt; Gordo<\/b>\nMimosa · 1 L\nCódigo de barras: <code>5601312002888<\/code>\nPreço: 0,95 €\nAdicionado por: Poupador/);
   assert.match(sent[0].body.text, /https:\/\/example\.org\/precojusto\/#\/p\/5601312002888/);
-  assert.doesNotMatch(sent[0].body.text, /Luís|example\.com|Loja Secreta|Continente/);
+  assert.doesNotMatch(sent[0].body.text, /Luís|example\.com|Loja Secreta|Continente|ainda sem preço/);
 });
 
-test('no price within the wait: sent anyway, saying so', async () => {
+test('a product that already had a price before this change is not announced again; a scan with no price never is', async () => {
   const { db, events, sent } = setup({ waitMs: 30 });
-  db.prepare("INSERT INTO products (ean) VALUES ('5601312002888')").run();
-  events.emit('product:created', { ean: '5601312002888' });
+  db.prepare("INSERT INTO users (name, alias, email) VALUES ('Luís', 'Poupador', 'l@example.com')").run();
+  db.prepare("INSERT INTO products (ean, announced_at) VALUES ('5601312002888', '2026-12-01T10:00:00Z')").run();
+  events.emit('purchase:created', addPrice(db, '5601312002888', 1, 95));
+  db.prepare("INSERT INTO products (ean) VALUES ('5601312097594')").run();
+  events.emit('product:created', { ean: '5601312097594' }, { userId: 1 });
   await tick(80);
-  assert.strictEqual(sent.length, 1);
-  assert.match(sent[0].body.text, /<i>sem nome<\/i>\nCódigo de barras: <code>5601312002888<\/code>\nPreço: ainda sem preço/);
-  assert.doesNotMatch(sent[0].body.text, /Adicionado por/);
+  assert.strictEqual(sent.length, 0);
 });
 
 test('message text: the barcode is always there, named or not', () => {

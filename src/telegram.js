@@ -1,8 +1,9 @@
 // A Telegram message to the owner whenever someone adds a new product (owner, 2026-12-06). Off unless
 // TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set. It carries only the product (with its barcode, owner 2026-12-09),
-// its first price and the alias of who added it (owner, 2026-12-07: the alias is public anyway; never their name, email
+// its first price and the alias of who saved it (owner, 2026-12-07: the alias is public anyway; never their name, email
 // or shop, as the privacy page says).
-// The message waits for that person's first price for it (up to WAIT_MS); without one it goes out saying so.
+// It goes out when the product's first price is saved, once (products.announced_at): a scan alone sends nothing
+// (owner, 2026-12-10: only a price really entered by someone is communicated).
 // Also a message for every new account (owner, 2026-12-09): its alias and email, sent when the alias is picked,
 // or after WAIT_MS saying "ainda sem alcunha". The privacy page says so.
 const WAIT_MS = 10 * 60 * 1000;
@@ -38,37 +39,22 @@ function newProductMessage(p, { appUrl = '', priceCents = null, by = null } = {}
   const link = appUrl ? `\n${esc(appUrl.replace(/\/?$/, '/'))}#/p/${encodeURIComponent(p.ean)}` : '';
   return `🆕 <b>Novo produto no Preços</b>\n${p.name ? `<b>${esc(p.name)}</b>` : '<i>sem nome</i>'}${what ? `\n${what}` : ''}
 Código de barras: <code>${esc(p.ean)}</code>
-Preço: ${priceCents ? euros(priceCents) : 'ainda sem preço'}${by ? `\nAdicionado por: ${esc(by)}` : ''}${link}`;
+Preço: ${euros(priceCents)}${by ? `\nAdicionado por: ${esc(by)}` : ''}${link}`;
 }
 
-// Listen for new products. Each message is sent once the lookup ends or WAIT_MS passes, whichever comes first.
+// Listen for first prices and new accounts.
 function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fetch, waitMs = WAIT_MS, appUrl = process.env.APP_URL || '', log = console } = {}) {
   if (!config) return false;
-  const waiting = new Map(); // ean → { userId, send(priceCents) }
   const alias = db.prepare('SELECT alias FROM users WHERE id = ?').pluck();
-  events.on('product:created', (product, meta = {}) => {
-    const ean = product.ean;
-    let sent = false;
-    const send = (priceCents = null) => {
-      if (sent) return;
-      sent = true;
-      waiting.delete(ean);
-      clearTimeout(timer);
-      const p = db.prepare('SELECT * FROM products WHERE ean = ?').get(ean);
-      if (!p) return;
-      const by = meta.userId ? alias.get(meta.userId) || null : null;
-      sendTelegram(config, newProductMessage(p, { appUrl, priceCents, by }), { fetchImpl })
-        .catch((err) => log.error(`telegram: ${err.message}`));
-    };
-    const timer = setTimeout(() => send(), waitMs);
-    timer.unref?.();
-    waiting.set(ean, { userId: meta.userId, send });
-  });
-  // The first price for a waiting product, saved by whoever added it, sends the message.
+  const purchase = db.prepare('SELECT ean, user_id, price_cents FROM purchases WHERE id = ?');
+  const claim = db.prepare("UPDATE products SET announced_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE ean = ? AND announced_at IS NULL");
+  // The product's first saved price announces it, once.
   events.on('purchase:created', (id) => {
-    const pu = db.prepare('SELECT ean, user_id, price_cents FROM purchases WHERE id = ?').get(id);
-    const w = pu && waiting.get(pu.ean);
-    if (w && (!w.userId || w.userId === pu.user_id)) w.send(pu.price_cents);
+    const pu = purchase.get(id);
+    if (!pu || claim.run(pu.ean).changes !== 1) return;
+    const p = db.prepare('SELECT * FROM products WHERE ean = ?').get(pu.ean);
+    sendTelegram(config, newProductMessage(p, { appUrl, priceCents: pu.price_cents, by: alias.get(pu.user_id) || null }), { fetchImpl })
+      .catch((err) => log.error(`telegram: ${err.message}`));
   });
   // New accounts: the message waits for the alias (the app asks for it right after the first sign-in).
   const newUsers = new Map(); // user id → send()

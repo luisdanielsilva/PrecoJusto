@@ -1,6 +1,6 @@
 [Unit]
 OnFailure=precojusto-alert@%n.service
-Description=Preços: delete label photos whose time is up
+Description=Preços: delete label photos whose time is up, and products nobody priced
 
 [Service]
 Type=oneshot
