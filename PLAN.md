@@ -32,6 +32,89 @@ below.
 
 ---
 
+## 📍 Where Things Stand (2026-12-10): start here
+
+> This plan was written on 2026-12-03, before the build. This section and
+> **Open Points** at the end say where things are now. The working notes
+> for whoever continues the build, person or LLM, are in **`CLAUDE.md`**.
+> Read that first: it has the rules, the server facts and every decision
+> made since, with its date.
+
+**Live:** <https://www.singleuseapps.com/precojusto/>. It's a public
+website with email sign-in (a link, or a 6-digit code), installable on
+the iPhone home screen. There is no Tailscale and no native app. Parts 1
+and 2 are both built and deployed; so far the only account is the
+owner's.
+
+**Built:** all 124 steps except the native app (#96–#102, decided "not
+for now"). An issue that is still open is waiting on the owner, on real
+data or on something outside the project; the **Status** column of the
+Build Plan says which.
+
+**Running:** the app server, the label-photo reader (every 15 minutes),
+the nightly backup, a weekly encrypted off-site copy by email, the
+price-drop and weekly basket emails, the store refresh from
+OpenStreetMap, label-photo deletion, and a daily Pingo Doce probe. The
+probe reads one product page a day; Pingo Doce has answered all 7
+probes since 2026-12-04.
+
+**Built but idle:**
+- **Online chain prices.** The matcher needs a price MCP (#23), so no
+  product is linked to a chain yet, and the daily tracker has nothing to
+  read. **Continente is never read** (it answers with a bot challenge;
+  getting past it was ruled out). Online prices would be private anyway
+  until a legal check (#67).
+- **The matcher and the weekly discussion bot** use the Claude API.
+  Both are off: there is no Anthropic key, and the owner chose AI for
+  photos only for now.
+
+**AI for photos:** shelf-label photos (price, VAT-inclusive price,
+barcode, name, brand, size, category) and receipts are read by an LLM.
+Which one is set in `.env` (`AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`,
+see `src/ai.js`): xAI, Anthropic, OpenAI, Gemini, OpenRouter, Mistral,
+Ollama, or any OpenAI-compatible server. It runs live on Grok
+(`grok-4.3`), with one monthly cap of 2 USD for all reads.
+
+**Decided and built since this plan** (details and dates in `CLAUDE.md`
+→ *Decisions already made*):
+- Public site with email sign-in instead of Tailscale; admin access for
+  the owner.
+- **Open Prices** (prices.openfoodfacts.org) shown on a product only
+  when it has no other price. It is read only; nothing is sent there.
+- **Fotografar etiqueta:** a shelf-label photo instead of a scan. The
+  AI reads it once; it verifies the price and fills in the product's
+  empty fields.
+- **Package photos** for products unknown to Open Food Facts.
+- **Unit prices** (€/kg, €/L, €/unit) and the cheapest and dearest you
+  have paid.
+- **O meu cabaz:** always automatic, with a target price per item and
+  the latest price at each chain.
+- **Forum channels** and "Promoções a decorrer".
+- **Pedido na loja:** the app asks for a few stale basket prices while
+  you're in a store.
+- **Participation points**, and full statistics for the top
+  contributors.
+- **Telegram messages to the owner:** a new product (sent only with its
+  first saved price) and a new member.
+- The food **cash & carries** (Recheio, Makro) count as stores.
+- **Every product scanned successfully is kept**, priced or not, for
+  statistics over time.
+
+**How to continue:** read `CLAUDE.md`, then this file. In short:
+- **Never commit** secrets (`.env`), databases, photos, receipts, logs,
+  real names, emails or server IPs. The repo is public.
+- Everything a person sees is **pt-PT**.
+- Test against a scratch database (`tools/devserver.sh`), never the
+  live one.
+- After a UI change, take a phone-width screenshot (`tools/ui-shot.js`)
+  and check it.
+- One branch per change, then `tools/ship.sh "<title>" <body-file>
+  deploy`. It refuses to ship if a test fails, merges, deploys and
+  rolls back on failure.
+- Never scrape Continente.
+
+---
+
 ## 🎯 What a Scan Shows
 
 - 🏷️ the **current online price** at the chain you're in, filled in automatically
@@ -51,24 +134,25 @@ gets cheaper, and **when you're near a shop**.
 ## ⚙️ How It Works
 
 ```
-2 iPhones (Safari PWA)                      VPS
-┌─────────────────────┐   Tailscale HTTPS   ┌──────────────────────────────────────┐
+Phones (home-screen PWA)                    VPS (behind nginx, /precojusto/)
+┌─────────────────────┐   public HTTPS      ┌──────────────────────────────────────┐
 │ camera → barcode    │ ──────────────────▶ │ App server (API + static files)      │
 │ GPS → nearest store │                     │   └─ SQLite database                 │
 │  (stays on phone)   │                     │                                      │
 │ offline queue       │ ◀────────────────── │ Matcher (headless Claude + price MCP)│
 │ price box + graph   │                     │   returns JSON only; a script checks │
-└─────────────────────┘                     │   it and writes it                   │
-                                            │                                      │
-                                            │ Daily tracker (timer, plain HTTP)    │
-                                            │ Emails (Resend)                      │
+│ label photo, receipt│                     │   it and writes it (idle: no MCP yet)│
+└─────────────────────┘                     │ Daily tracker (timer, plain HTTP)    │
+                                            │ Photo reader (any LLM, monthly cap)  │
+                                            │ Emails (Resend), web push, Telegram  │
                                             └──────────────────────────────────────┘
-                                                 │            │            │
-                                         Open Food Facts  price MCP   Continente /
-                                         OpenStreetMap                Pingo Doce sites
+                                              │            │           │          │
+                                      Open Food Facts  price MCP  Pingo Doce  LLM API
+                                      OpenStreetMap    (to pick)  site        (Grok now)
+                                      Open Prices
 ```
 
-**Five parts:**
+**Five parts** (as planned; photo reading by an LLM, web push and Telegram came later):
 
 1. **App server**: serves the web app and a small JSON API, and owns the database.
 2. **Matcher**: a headless Claude run (`claude -p`) that may only use the price MCP's tools. It returns JSON; a separate script validates it and writes it. It never calls URLs or touches the database itself.
@@ -84,21 +168,24 @@ gets cheaper, and **when you're near a shop**.
 |---|---|---|
 | 📱 Phone app | **Web app (PWA)** in Safari, added to the home screen | No Xcode, no Apple account, works today. A native shell only for near-shop alerts (step 095) |
 | 👥 Users in Part 1 | **Two people**, both on iPhone | Every purchase records who made it, from the first day |
-| 🔐 Access in Part 1 | **Tailscale** (`tailscale serve`) with HTTPS on a `.ts.net` address. The user comes from Tailscale's identity header, or a one-time "who are you?" choice | Safari needs HTTPS for the camera and GPS. Only your own devices can reach it, so no login is needed yet |
+| 🔐 Access | ~~Tailscale~~ → **public website with email sign-in** (link or 6-digit code), session cookie; `PUBLIC_MODE=1` | Changed before launch: no Tailscale. Safari needs HTTPS for the camera and GPS |
 | 🖥️ Backend | **Node 22 + Express + SQLite** (better-sqlite3), on the VPS, systemd services kept in the repo | Same stack as the portfolio tracker |
 | 📷 Barcode scanning | Phone camera via a JavaScript scanning library (Safari has no built-in detector) | Tested first, in step 008 |
 | 🔢 Barcodes | Check digit verified; EAN-8, EAN-13 and UPC-A normalised to one form; in-store codes (starting with 2 or 02, e.g. weighed fruit) rejected | Wrong or shop-internal codes would pollute the data |
 | 🥫 Product details | **Open Food Facts** API: name, brand, pack size, photo, category, Nutri-Score | Free, keyed by barcode. Credited on screen |
-| 🔗 Barcode → chain product | **Headless Claude + a price MCP**, once per new product | The first MCP (Cesta) was locked out of Continente; its replacement is still to be chosen, so nothing depends on one MCP |
-| 📅 Daily price history | **Plain script** (no AI) reading each matched product page once a day | Free and light. Whether the chains allow it is tested first (steps 024 to 026) |
+| 🔗 Barcode → chain product | **Headless Claude + a price MCP**, once per new product | The first MCP (Cesta) was locked out of Continente; its replacement is **still to be chosen** (#23), so the matcher is idle |
+| 📅 Daily price history | **Plain script** (no AI) reading each matched product page once a day: **Pingo Doce only** | Continente answers automated requests with a bot challenge, and getting past it was ruled out: **never scrape Continente** |
 | 📍 Store detection | **GPS + OpenStreetMap**: nearest supermarket within ~200 m, **worked out on the phone** | The position never leaves the phone |
 | 🏪 Chains with online prices | **Continente, Pingo Doce** | Lidl, Aldi and Mercadona publish no full online price list; for those only paid and community prices exist |
 | 📶 No signal in the shop | Prices are saved on the phone first and sent later, exactly once | Supermarkets often have poor signal |
 | 💶 Money | Stored as **integer cents** | No rounding errors |
 | 🗣️ App language | **Portuguese (pt-PT)**: dates as dd/mm/aa, prices as 1,05 € | |
 | 👆 Touch only | No hover anywhere: every detail opens with a tap | It's a phone app |
-| ✉️ Email | The existing **Resend** setup | Already sends the portfolio tracker's email |
-| 🏷️ Names | App "Preços", repo "PrecoJusto", later public at `singleuseapps.com/precojusto` | |
+| ✉️ Email | The existing **Resend** setup, sending as `Preços <precos@singleuseapps.com>` | Already sends the portfolio tracker's email |
+| 🏷️ Names | App "Preços", repo "PrecoJusto", public at `singleuseapps.com/precojusto` | |
+| 🤖 AI | **Photos only** (shelf labels and receipts), **any LLM by configuration** (`src/ai.js`), live on Grok, one monthly cap (2 USD) | Matcher and discussion bot stay on Claude, off for now |
+| 🌐 Chains' online prices | **Private**: never shown to anyone signed in by email, the owner included, until a legal check (#67) | Database rights and the chains' terms |
+| 📱 Native app | **Not for now** (#95) | The web app, email and push cover the need |
 | 📜 Licence | **MIT** | Anyone may use and change the code, but must keep the author's name |
 
 ---
@@ -174,7 +261,10 @@ notifications are **for contributors only**.
 | `job_runs` | `job` · `started_at` · `ended_at` · `counts` · `result` | Every tracker, matcher and backup run |
 | `notification_settings` | `user_id` · `channel` · `enabled` · `quiet_from` · `quiet_to` | One row per user and channel |
 
-- Later: `price_per_unit` (€/kg, €/L) once pack sizes are parsed.
+- This is the original design. The real schema is the numbered
+  migrations in `migrations/` (latest: 047).
+- Unit prices are worked out from the size text on the phone
+  (`public/js/unit-price.mjs`), not stored.
 
 ---
 
@@ -192,8 +282,10 @@ notifications are **for contributors only**.
 | GET | `/api/me` | Who this phone is |
 | GET | `/api/pending` | Matcher work list (local only) |
 
-The server listens on `127.0.0.1` only, so in Part 1 Tailscale is the
-only way in.
+The server listens on `127.0.0.1` only; nginx serves it publicly at
+`/precojusto/`. This table is the original Part 1 design; the routes
+that exist now are in `src/routes/`, and the live database schema is in
+`migrations/`.
 
 ---
 
@@ -208,7 +300,7 @@ only way in.
 - **Never match a multipack to a single unit.** When in doubt → `not_found`.
 - **Safety:** Claude may only use the MCP's tools (no shell, no `curl`), turns are capped, and a lock file allows one run at a time. It returns JSON; a plain script checks the schema, the shop's host, the EAN rule and the price range before writing anything.
 - **Which MCP:** Cesta, the first choice, was locked out of Continente. A replacement is being chosen; nothing else in the plan depends on which one.
-- **Who pays:** in Part 1 it runs on the owner's Claude subscription. Before Part 2 opens to strangers it moves to the Claude API with a monthly spending cap.
+- **Who pays:** in Part 1 it runs on the owner's Claude subscription. Before Part 2 opens to strangers it moves to the Claude API with a monthly spending cap. *Status: both modes are built; the matcher is idle until a price MCP is chosen (#23).*
 
 ### Daily tracker (no AI)
 
@@ -221,6 +313,10 @@ only way in.
 - A `--test <url>` mode checks one page by hand.
 
 ### Will the chains allow it?
+
+*Result (#24–#26): Continente blocks automated requests with a bot
+challenge, and we never try to get past it. Pingo Doce answers, and a
+daily probe keeps checking. Writing up the result is #27.*
 
 Cesta being locked out of Continente is a warning that Continente may
 block our server too. That's why the first steps after the shopping
@@ -237,27 +333,27 @@ can be tested on its own; steps marked 📱 need a check on a real iPhone.
 Part 1 issues are written in full detail; Part 2 issues are shorter and
 get their detail when we reach them.
 
-| Milestone | Steps | Done when |
-|---|---|---|
-| **M0** Foundations | 001–007 | A "hello" page opens on both iPhones; the service survives a reboot; a backup restores; CI runs the tests |
-| **M1** First shopping trip | 008–022 | Both of you scanned 20+ products in real shops, with offline saves, and nothing was lost |
-| **M2** Risk tests (go/no-go) | 023–027 | The new MCP, Continente (3 days + rate limit) and Pingo Doce are tested and the plan adjusted |
-| **M3** Product screen | 028–029 | Photo, details and your paid history on the product screen |
-| **M4** Matching | 030–037 | 10 kitchen products matched with no multipack mistakes |
-| **M5** Daily price tracker | 038–046 | A week of daily online prices with no gaps |
-| **M6** Location | 047–050 | In a real Continente the store and price are filled in without typing |
-| **M7** Comparisons | 051–055 | Stats, trend and graph correct on 8 months of test data; online vs shelf gap measured |
-| **M8** Usual basket, email, banner | 056–062 | The weekly email arrives and the in-store banner works |
-| **M9** Part 1 hardening | 063–066 | A real week of use by both of you, checklist signed off |
-| **M10** Before going public | 067–076 | Legal check done; strangers can sign up with an email and an alias; matcher on the Claude API |
-| **M11** Shared price pool | 077–084 | A typo like 8,90 € for 0,89 € is flagged; photos are deleted on schedule |
-| **M12** Receipts | 085–088 | A real Continente receipt becomes its prices with at most one correction |
-| **M13** What contributors get | 089–091 | A contributor sees what a non-contributor doesn't, and gets the basket emails |
-| **M14** Near-shop alerts | 092–102 | Web push and the timed push work; native alerts if step 095 says yes |
-| **M15** Public website | 103–107 | The Braga basket index compares 3+ chains on identical products |
-| **M16** Community | 108–113 | Deals, forum, moderation, and the bot's weekly thread labelled as a bot |
-| **M17** Points | 114–117 | Every point traces back to a verified price |
-| **M18** The 500 € boost | 118–124 | A pro scanner outside the store can't get paid; the payout matches the ledger to the cent |
+| Milestone | Steps | Done when | Status (2026-12-10) |
+|---|---|---|---|
+| **M0** Foundations | 001–007 | A "hello" page opens on both iPhones; the service survives a reboot; a backup restores; CI runs the tests | Built. **#7 CI** needs a GitHub token with `workflow` scope (the workflow is kept in `docs/ci/`) |
+| **M1** First shopping trip | 008–022 | Both of you scanned 20+ products in real shops, with offline saves, and nothing was lost | Built. iPhone checks open: #8, #13, #14, #19, #20, #22. #15 (Open Food Facts) can probably be closed |
+| **M2** Risk tests (go/no-go) | 023–027 | The new MCP, Continente (3 days + rate limit) and Pingo Doce are tested and the plan adjusted | **#23** price MCP not chosen (blocked). Continente: never read. Pingo Doce: answers (#26). Write-up: #27 |
+| **M3** Product screen | 028–029 | Photo, details and your paid history on the product screen | Done |
+| **M4** Matching | 030–037 | 10 kitchen products matched with no multipack mistakes | Built; waits on #23 (#32, #33, #34, #37) |
+| **M5** Daily price tracker | 038–046 | A week of daily online prices with no gaps | Built and running daily, but idle: nothing matched yet (#39, #45, #46) |
+| **M6** Location | 047–050 | In a real Continente the store and price are filled in without typing | Built. iPhone checks: #47, #49 |
+| **M7** Comparisons | 051–055 | Stats, trend and graph correct on 8 months of test data; online vs shelf gap measured | Built. #55 needs online prices |
+| **M8** Usual basket, email, banner | 056–062 | The weekly email arrives and the in-store banner works | Built. #59 waits on real data; #61 iPhone check |
+| **M9** Part 1 hardening | 063–066 | A real week of use by both of you, checklist signed off | Built. #66 a real week of use |
+| **M10** Before going public | 067–076 | Legal check done; strangers can sign up with an email and an alias; matcher on the Claude API | Public and open to sign-ups. Online prices stay private until the legal check. #76 matcher API: built, off |
+| **M11** Shared price pool | 077–084 | A typo like 8,90 € for 0,89 € is flagged; photos are deleted on schedule | Built. #77 store outlines at 85 % (target 90 %: needs buildings mapped in OSM) |
+| **M12** Receipts | 085–088 | A real Continente receipt becomes its prices with at most one correction | Built and on (the LLM reads them). **#88** needs 5 real receipts to test (#85, #87) |
+| **M13** What contributors get | 089–091 | A contributor sees what a non-contributor doesn't, and gets the basket emails | Done |
+| **M14** Near-shop alerts | 092–102 | Web push and the timed push work; native alerts if step 095 says yes | Web push built (#92 iPhone check). Native app: not for now (#96–#102, `later`) |
+| **M15** Public website | 103–107 | The Braga basket index compares 3+ chains on identical products | Built. **#104** the owner approves the Braga basket once there are enough verified prices |
+| **M16** Community | 108–113 | Deals, forum, moderation, and the bot's weekly thread labelled as a bot | Built. #113 bot: off (Claude API, no key) |
+| **M17** Points | 114–117 | Every point traces back to a verified price | Done |
+| **M18** The 500 € boost | 118–124 | A pro scanner outside the store can't get paid; the payout matches the ledger to the cent | Built; the boost starts later. **#121** needs 10 real label photos; **#124** payout method (with an accountant) |
 
 ---
 
@@ -267,10 +363,10 @@ get their detail when we reach them.
 > Contributors see everything the pool knows; the public sees enough to
 > want in.
 
-Part 2 moves the app from Tailscale to a **public site with accounts**
+Part 2 moves the app to a **public site with accounts**
 (email magic link, the same pattern as the portfolio tracker) at
-`singleuseapps.com/precojusto`. The Tailscale address is retired after
-the move. It launches in **one city, Braga**, because density matters
+`singleuseapps.com/precojusto`. *Done: the app went straight to the
+public site, and Tailscale is no longer used.* It launches in **one city, Braga**, because density matters
 more than coverage: 500 prices in one city answer real questions, while
 500 prices spread across the country are noise.
 
@@ -411,8 +507,8 @@ shoppers).
 
 | Idea | What it needs |
 |---|---|
-| **Equivalent products** ("cheapest 1 L semi-skimmed milk") | Parse pack sizes into €/kg and €/L, group by Open Food Facts category |
-| **Open Prices** (Open Food Facts' open price database) | The pool is closed for now; could be reconsidered for the public part only |
+| **Equivalent products** ("cheapest 1 L semi-skimmed milk") | Unit prices are done (2026-12-06). Grouping is still to do; the owner asked for no list of similar products on the product page |
+| **Open Prices** (Open Food Facts' open price database) | *Read since 2026-12-06* as the last fallback on a product page. Sending our prices there: the pool is closed for now |
 | **More chains** (Auchan, maybe Intermarché) | Auchan runs on the same shop platform; Intermarché reportedly blocks scrapers |
 | **UPC-E barcodes** | Rare in Portugal; add if they show up |
 
@@ -441,9 +537,57 @@ shoppers).
 
 ---
 
-## ❓ Open Questions
+## ❓ Open Points (2026-12-10)
 
-1. **The new price MCP:** which one replaces Cesta (blocks step 023).
-2. **Email sender:** the address and domain to use with Resend (blocks step 058).
-3. **Payouts:** cash or chain gift cards for the boost, and how to handle them for tax (blocks step 124).
-4. **Native app:** pay for the Apple developer account, and publish as an individual (your real name is shown as the seller) or as a company? Decided in step 095.
+**Answered since the plan:** the email sender is
+`precos@singleuseapps.com` (question 2); the native app is "not for
+now" (question 4, #95).
+
+**Waiting on the owner: decisions**
+1. **The price MCP** that replaces Cesta (#23). It unblocks the matcher
+   (#32–#34, #37), the daily tracker's real data (#45, #46) and the
+   online-vs-shelf gap (#55).
+2. **Payouts** for the boost: cash or chain gift cards, and tax, with an
+   accountant first (#124). The report is ready
+   (`scripts/payout-report.js`).
+3. **AI for the matcher and the bot** (#76, #113): keep them off, or run
+   them on the configured LLM. Both count against the same monthly
+   cap.
+4. **When to start the 500 € boost:**
+   `node scripts/boost.js start --until YYYY-MM-DD`.
+5. **The Braga basket** (#104): approve it once there are enough
+   verified prices.
+6. **Small ones from 2026-12-10:**
+   - Restore the two scans deleted that day from the backup, or not.
+   - Retake the label photo for Café Mundi (the photo shows the Bocage
+     label).
+   - Fix the Sossego wine size, saved as "O,75" with a letter O.
+
+**Waiting on the owner: things to provide**
+7. **Test sets:** 10 shelf-label photos named `<cents>.jpg` (#121;
+   `scripts/label-eval.js`) and 5 real receipts (#88;
+   `scripts/receipt-eval.js`). They measure how well the configured LLM
+   reads them.
+8. **A GitHub token with `workflow` scope** for CI (#7).
+9. **iPhone checks** as the app gets used: #8, #13, #14, #19, #20, #22,
+   #47, #49, #61, #66, #92.
+10. **The monthly top contributor:** approve each winner by hand
+    (`scripts/top-contributor.js approve YYYY-MM`).
+
+**Waiting on data or outside help**
+- Legal check before the chains' online prices are shown to anyone
+  (#67, `docs/decisions/002-legal-check.md`).
+- Store outlines: 85 % of Braga stores, target 90 %; the rest need their
+  buildings mapped in OpenStreetMap (#77).
+- The duplicate-photo threshold was tuned on generated images; check it
+  on real photos (`node scripts/photo-dupes.js`).
+
+**Technical points for whoever continues**
+- Write up the Pingo Doce probe result and adjust the plan (#26, #27).
+  `logs/probes.log` on the server has a price read every day.
+- The privacy page names the services in use. If `AI_PROVIDER` changes, update the "Serviços que usamos" line of
+  `public/privacidade.html`.
+- The label reader sometimes misses the VAT-inclusive price on
+  cash-and-carry labels (Recheio, Makro). The test set (point 7) will
+  show how often.
+- Own-brand equivalents (see Part 2) are not started.

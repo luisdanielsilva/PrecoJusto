@@ -1,7 +1,7 @@
 # Preços (PrecoJusto): handoff and working notes
 
 This file is for a Claude Code session that picks up the project. Read it first, then `PLAN.md` for the why.
-State as of **2026-12-04**.
+State as of **2026-12-10**. `PLAN.md` starts with a status section and ends with the open points.
 
 ## What it is
 
@@ -21,7 +21,7 @@ The UI is **pt-PT**. The repo is called **PrecoJusto**; the app is called **Pre�
 ## Stack
 
 - Node 22, Express 4, better-sqlite3 (WAL, foreign keys) and plain ES modules in the browser. There is no build step.
-- Tests: `node --test`, run with `npm test`. All 333 pass (1 network test skipped).
+- Tests: `node --test`, run with `npm test`. All 348 pass (1 network test skipped).
 - Database changes are numbered SQL migrations in `migrations/NNN_name.sql`; the latest is **047**. They are applied at start-up by `src/db.js`.
 - **Photo reading by any LLM** (owner, 2026-12-10, `src/ai.js`): label photos and receipts are read by the provider set in `.env`: `AI_PROVIDER` (xai, anthropic, openai, gemini, openrouter, mistral, ollama, or `compatible` with `AI_BASE_URL`), `AI_MODEL`, `AI_API_KEY`, and `AI_PRICE_INPUT`/`AI_PRICE_OUTPUT` for a model not in `PRICES` (unknown ones count at 5/25). xAI goes through its Responses API, Claude through the Anthropic SDK, the rest through OpenAI-compatible chat completions with a strict JSON schema. Without `AI_PROVIDER`, the older set-up: Grok with `XAI_API_KEY` (live: `XAI_MODEL=grok-4.3`), else Claude with `ANTHROPIC_API_KEY`. One monthly cap, `AI_MONTHLY_CAP_USD` (owner: **2**; older `CLAUDE_`/`MATCHER_` names still work), tracked in `api_spend` at the model's rate. Off without a complete set-up or a cap. **Changing provider means updating `public/privacidade.html`** (it names Grok/xAI).
 - Claude API (`@anthropic-ai/sdk`, model `claude-opus-5-5`): matcher and weekly bot only, **off** (no key; owner: photos only on Grok for now).
@@ -137,9 +137,10 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
 
 1. iPhone checks as the app gets used: #8, #13, #14, #19, #20, #22, #47, #49, #61, #66, #92. The owner has scanned and searched successfully on an iPhone.
 2. The price MCP (#23). It unblocks the matcher (#32–#34, #37) and the daily tracker reports (#45, #46, #55).
-3. The xAI (Grok) key in the live `.env` (`XAI_API_KEY`; the cap `AI_MONTHLY_CAP_USD=2` is set). It unblocks #85, #87 and #121 (#76 and #113 stay on Claude, off), plus the test sets:
-   - 5 real receipts (#88);
+3. The test sets for photo reading (the Grok key is set, live on `grok-4.3`; receipts and labels are read):
+   - 5 real receipts (#88), for #85 and #87;
    - 10 label photos named `<cents>.jpg` (#121).
+   Also open: whether the matcher (#76) and the bot (#113) should run on the configured LLM, or stay off.
 4. Approve the Braga basket once there are enough verified prices (#104).
 5. GitHub CI (#7) needs a token with `workflow` scope. The workflow file is kept in `docs/ci/`; move it to `.github/workflows/` once a token can push it.
 6. #15: Open Food Facts answers again from the server. The first real scan got its name, so this can probably be closed after a few more scans.
