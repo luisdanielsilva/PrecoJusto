@@ -3,10 +3,18 @@
 //   node scripts/telegram.js chats   — after you send any message to the bot: lists the chats it sees, with their ids
 //                                      (put yours in .env as TELEGRAM_CHAT_ID). Needs TELEGRAM_BOT_TOKEN.
 //   node scripts/telegram.js test    — sends a test message to TELEGRAM_CHAT_ID.
-const { telegramConfig, sendTelegram } = require('../src/telegram');
+//   node scripts/telegram.js webhook — sends a test message to GROKBOT_WEBHOOK_URL (event "test").
+const { telegramConfig, sendTelegram, webhookConfig, sendWebhook } = require('../src/telegram');
 
 (async () => {
   const cmd = process.argv[2];
+  if (cmd === 'webhook') {
+    const hook = webhookConfig();
+    if (!hook) { console.error('GROKBOT_WEBHOOK_URL is not set'); process.exit(2); }
+    await sendWebhook(hook, 'test', '✅ Preços: o webhook está ligado. Vais receber aqui uma mensagem por cada produto novo e por cada membro novo.');
+    console.log('sent');
+    return;
+  }
   const token = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   if (!token) { console.error('TELEGRAM_BOT_TOKEN is not set'); process.exit(2); }
   if (cmd === 'chats') {
@@ -22,6 +30,6 @@ const { telegramConfig, sendTelegram } = require('../src/telegram');
     await sendTelegram(config, '✅ <b>Preços</b>: o bot está ligado. Vais receber aqui uma mensagem por cada produto novo e por cada membro novo.');
     console.log('sent');
   } else {
-    console.error('usage: node scripts/telegram.js chats|test'); process.exit(2);
+    console.error('usage: node scripts/telegram.js chats|test|webhook'); process.exit(2);
   }
 })().catch((err) => { console.error(err.message); process.exit(1); });

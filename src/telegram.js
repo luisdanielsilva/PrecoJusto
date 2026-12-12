@@ -6,6 +6,9 @@
 // (owner, 2026-12-10: only a price really entered by someone is communicated).
 // Also a message for every new account (owner, 2026-12-09): its alias and email, sent when the alias is picked,
 // or after WAIT_MS saying "ainda sem alcunha". The privacy page says so.
+// The same messages also go, as plain text, to a webhook (owner, 2026-12-12): POST {event, message} to
+// GROKBOT_WEBHOOK_URL with GROKBOT_WEBHOOK_AUTH as the Authorization header. Events: new_product, new_member.
+// Either channel works alone; with neither set, nothing is attached.
 const WAIT_MS = 10 * 60 * 1000;
 
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -28,6 +31,22 @@ async function sendTelegram({ token, chatId }, html, { fetchImpl = fetch, timeou
   return body;
 }
 
+function webhookConfig(env = process.env) {
+  const url = (env.GROKBOT_WEBHOOK_URL || '').trim();
+  const auth = (env.GROKBOT_WEBHOOK_AUTH || '').trim();
+  return /^https?:\/\//.test(url) ? { url, auth } : null;
+}
+
+async function sendWebhook({ url, auth }, event, message, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (auth) headers.authorization = auth;
+  const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify({ event, message }), signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error(`webhook ${res.status}`);
+}
+
+// The Telegram HTML as plain text: tags dropped, entities back to characters.
+const plain = (html) => html.replace(/<[^>]*>/g, '').replace(/&(lt|gt|amp);/g, (_, e) => ({ lt: '<', gt: '>', amp: '&' }[e]));
+
 const euros = (c) => `${(c / 100).toFixed(2).replace('.', ',')} €`;
 
 function newUserMessage(u) {
@@ -42,9 +61,13 @@ Código de barras: <code>${esc(p.ean)}</code>
 Preço: ${euros(priceCents)}${by ? `\nAdicionado por: ${esc(by)}` : ''}${link}`;
 }
 
-// Listen for first prices and new accounts.
-function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fetch, waitMs = WAIT_MS, appUrl = process.env.APP_URL || '', log = console } = {}) {
-  if (!config) return false;
+// Listen for first prices and new accounts; each message goes to every channel that is set up.
+function attachNotifications(events, db, { config = telegramConfig(), webhook = webhookConfig(), fetchImpl = fetch, waitMs = WAIT_MS, appUrl = process.env.APP_URL || '', log = console } = {}) {
+  if (!config && !webhook) return false;
+  const notify = (event, html) => {
+    if (config) sendTelegram(config, html, { fetchImpl }).catch((err) => log.error(`telegram: ${err.message}`));
+    if (webhook) sendWebhook(webhook, event, plain(html), { fetchImpl }).catch((err) => log.error(`webhook: ${err.message}`));
+  };
   const alias = db.prepare('SELECT alias FROM users WHERE id = ?').pluck();
   const purchase = db.prepare('SELECT ean, user_id, price_cents FROM purchases WHERE id = ?');
   const claim = db.prepare("UPDATE products SET announced_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE ean = ? AND announced_at IS NULL");
@@ -53,8 +76,7 @@ function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fet
     const pu = purchase.get(id);
     if (!pu || claim.run(pu.ean).changes !== 1) return;
     const p = db.prepare('SELECT * FROM products WHERE ean = ?').get(pu.ean);
-    sendTelegram(config, newProductMessage(p, { appUrl, priceCents: pu.price_cents, by: alias.get(pu.user_id) || null }), { fetchImpl })
-      .catch((err) => log.error(`telegram: ${err.message}`));
+    notify('new_product', newProductMessage(p, { appUrl, priceCents: pu.price_cents, by: alias.get(pu.user_id) || null }));
   });
   // New accounts: the message waits for the alias (the app asks for it right after the first sign-in).
   const newUsers = new Map(); // user id → send()
@@ -65,7 +87,7 @@ function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fet
       clearTimeout(timer);
       const u = db.prepare('SELECT alias, email FROM users WHERE id = ?').get(userId);
       if (!u) return; // deleted in the meantime
-      sendTelegram(config, newUserMessage(u), { fetchImpl }).catch((err) => log.error(`telegram: ${err.message}`));
+      notify('new_member', newUserMessage(u));
     };
     const timer = setTimeout(send, waitMs);
     timer.unref?.();
@@ -75,4 +97,4 @@ function attachTelegram(events, db, { config = telegramConfig(), fetchImpl = fet
   return true;
 }
 
-module.exports = { attachTelegram, telegramConfig, sendTelegram, newProductMessage, newUserMessage };
+module.exports = { attachNotifications, attachTelegram: attachNotifications, telegramConfig, sendTelegram, webhookConfig, sendWebhook, plain, newProductMessage, newUserMessage };
