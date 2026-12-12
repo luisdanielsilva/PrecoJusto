@@ -42,7 +42,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
   if (db && off.enabled !== false) attachOff(events, db, off);
   if (db) attachMatcherTrigger(events, matcher);
   // New products → a Telegram message to the owner (off without TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID).
-  if (db && telegram !== false) require('./telegram').attachTelegram(events, db, telegram);
+  if (db && telegram !== false) require('./telegram').attachNotifications(events, db, telegram);
 
   app.get('/health', (req, res) => {
     res.json({ ok: true, version, time: new Date().toISOString(), public: publicMode });
