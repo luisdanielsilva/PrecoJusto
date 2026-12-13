@@ -144,8 +144,7 @@ The workflow so far: a branch per step, then `tools/ship.sh "<NNN. title>" <body
    Also open: whether the matcher (#76) and the bot (#113) should run on the configured LLM, or stay off.
 4. Approve the Braga basket once there are enough verified prices (#104).
 5. GitHub CI (#7) needs a token with `workflow` scope. The workflow file is kept in `docs/ci/`; move it to `.github/workflows/` once a token can push it.
-6. #15: Open Food Facts answers again from the server. The first real scan got its name, so this can probably be closed after a few more scans.
-7. #26/#27: the Pingo Doce probe runs daily (`~/apps/precojusto/logs/probes.log`). Write up the result.
+6. #26/#27: the Pingo Doce probe runs daily (`~/apps/precojusto/logs/probes.log`). Write up the result.
 
 ## Things to know
 
