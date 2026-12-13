@@ -338,7 +338,7 @@ get their detail when we reach them.
 | Milestone | Steps | Done when | Status (2026-12-10) |
 |---|---|---|---|
 | **M0** Foundations | 001–007 | A "hello" page opens on both iPhones; the service survives a reboot; a backup restores; CI runs the tests | Built. **#7 CI** needs a GitHub token with `workflow` scope (the workflow is kept in `docs/ci/`) |
-| **M1** First shopping trip | 008–022 | Both of you scanned 20+ products in real shops, with offline saves, and nothing was lost | Built. iPhone checks open: #8, #13, #14, #19, #20, #22. #15 (Open Food Facts) can probably be closed |
+| **M1** First shopping trip | 008–022 | Both of you scanned 20+ products in real shops, with offline saves, and nothing was lost | Built. iPhone checks open: #8, #13, #14, #19, #20, #22. #15 (Open Food Facts) closed 2026-12-13 |
 | **M2** Risk tests (go/no-go) | 023–027 | The new MCP, Continente (3 days + rate limit) and Pingo Doce are tested and the plan adjusted | **#23** price MCP not chosen (blocked). Continente: never read. Pingo Doce: answers (#26). Write-up: #27 |
 | **M3** Product screen | 028–029 | Photo, details and your paid history on the product screen | Done |
 | **M4** Matching | 030–037 | 10 kitchen products matched with no multipack mistakes | Built; waits on #23 (#32, #33, #34, #37) |
