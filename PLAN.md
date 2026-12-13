@@ -566,7 +566,6 @@ now" (question 4, #95).
    - Restore the two scans deleted that day from the backup, or not.
    - Retake the label photo for Café Mundi (the photo shows the Bocage
      label).
-   - Fix the Sossego wine size, saved as "O,75" with a letter O.
 
 **Waiting on the owner: things to provide**
 7. **Test sets:** 10 shelf-label photos named `<cents>.jpg` (#121;
