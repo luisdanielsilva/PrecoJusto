@@ -7,7 +7,8 @@
 // Without AI_PROVIDER the older set-up still works: Grok when XAI_API_KEY is set, else Claude with ANTHROPIC_API_KEY.
 // Every read counts against one monthly cap in USD (AI_MONTHLY_CAP_USD; the older CLAUDE_/MATCHER_ names still
 // work), kept in api_spend. A reader is { provider, model, price, readImage({ jpeg, instructions, schema, name,
-// maxTokens, effort }) } → { parsed (object or null), usage: { input_tokens, output_tokens }, refused }.
+// maxTokens, effort }) } → { parsed (object or null), usage: { input_tokens, output_tokens }, refused }. With no `jpeg`
+// it is a text-only question (the own-brand equivalents, 2026-12-20); `readText(args)` says so.
 const { z } = require('zod');
 
 // How each provider is called: `responses` (xAI's Responses API), `anthropic` (the Anthropic SDK) or `chat`
@@ -107,7 +108,7 @@ function xaiReader({ apiKey, model = XAI_DEFAULT_MODEL, baseUrl = PROVIDERS.xai.
         max_output_tokens: maxTokens,
         store: false,
         input: [{ role: 'user', content: [
-          { type: 'input_image', image_url: dataUrl(jpeg), detail: 'high' },
+          ...(jpeg ? [{ type: 'input_image', image_url: dataUrl(jpeg), detail: 'high' }] : []),
           { type: 'input_text', text: instructions },
         ] }],
         text: { format: { type: 'json_schema', name, schema: jsonSchema(schema), strict: true } },
@@ -131,7 +132,7 @@ function chatReader({ provider = 'compatible', apiKey, model, baseUrl, price, to
         model,
         [tokensField]: maxTokens,
         messages: [{ role: 'user', content: [
-          { type: 'image_url', image_url: detail ? { url: dataUrl(jpeg), detail: 'high' } : { url: dataUrl(jpeg) } },
+          ...(jpeg ? [{ type: 'image_url', image_url: detail ? { url: dataUrl(jpeg), detail: 'high' } : { url: dataUrl(jpeg) } }] : []),
           { type: 'text', text: instructions },
         ] }],
         response_format: { type: 'json_schema', json_schema: { name, schema: jsonSchema(schema), strict: true } },
@@ -159,7 +160,7 @@ function claudeReader({ client, apiKey, model = PROVIDERS.anthropic.model, price
         max_tokens: maxTokens,
         output_config: { effort, format: zodOutputFormat(schema) },
         messages: [{ role: 'user', content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg.toString('base64') } },
+          ...(jpeg ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg.toString('base64') } }] : []),
           { type: 'text', text: instructions },
         ] }],
       });
@@ -176,9 +177,13 @@ function photoReader(env = process.env, { fetchImpl } = {}) {
   const c = aiConfig(env);
   if (c.off) return null;
   const common = { apiKey: c.apiKey, model: c.model, price: c.price, timeoutMs: c.timeoutMs, ...(fetchImpl ? { fetchImpl } : {}) };
-  if (c.api === 'responses') return xaiReader({ ...common, baseUrl: c.baseUrl });
-  if (c.api === 'anthropic') return claudeReader(common);
-  return chatReader({ ...common, provider: c.provider, baseUrl: c.baseUrl, tokensField: c.tokensField, detail: c.detail });
+  const reader = c.api === 'responses' ? xaiReader({ ...common, baseUrl: c.baseUrl })
+    : c.api === 'anthropic' ? claudeReader(common)
+      : chatReader({ ...common, provider: c.provider, baseUrl: c.baseUrl, tokensField: c.tokensField, detail: c.detail });
+  return withText(reader);
 }
 
-module.exports = { photoReader, aiConfig, xaiReader, chatReader, claudeReader, aiOn, capUsd, jsonSchema, PROVIDERS, PRICES, XAI_DEFAULT_MODEL, UNKNOWN_PRICE };
+// A text-only question to the same reader.
+const withText = (reader) => Object.assign(reader, { readText: (args) => reader.readImage({ ...args, jpeg: null }) });
+
+module.exports = { photoReader, withText, aiConfig, xaiReader, chatReader, claudeReader, aiOn, capUsd, jsonSchema, PROVIDERS, PRICES, XAI_DEFAULT_MODEL, UNKNOWN_PRICE };

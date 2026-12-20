@@ -469,6 +469,8 @@ or gift cards) is still open.
 
 ### 🏷️ Own-brand equivalents (later)
 
+*Built 2026-12-20 (`src/equivalents.js`): a daily AI job proposes pairs; the owner decides with Telegram buttons, a signed link from the Cursor webhook, or the app's Equivalentes page. Instead of the daily email digest below. Using approved pairs in comparisons is still to decide.*
+
 Own-brand products (Continente's own brand, Pingo Doce's, Lidl's
 sub-brands such as Milbona) are sold only by their own chain, so they
 never match across chains by barcode. Their prices are **kept in the
@@ -595,4 +597,4 @@ now" (question 4, #95).
 - The label reader sometimes misses the VAT-inclusive price on
   cash-and-carry labels (Recheio, Makro). The test set (point 7) will
   show how often.
-- Own-brand equivalents (see Part 2) are not started.
+- Own-brand equivalents: proposals and decisions are built (2026-12-20; Telegram, Cursor, admin page). Using approved pairs in comparisons (basket, index) is still to decide.

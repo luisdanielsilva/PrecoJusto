@@ -18,6 +18,9 @@ const server = createApp({ db, cookieSecret: config.cookieSecret, secureCookies:
   console.log(`Preços listening on http://${config.host}:${config.port}`);
 });
 
+// Own-brand pairs: the owner's Aprovar / Rejeitar taps on Telegram (off without TELEGRAM_*).
+const stopTaps = require('./equivalents').startTelegramDecisions(db);
+
 for (const signal of ['SIGTERM', 'SIGINT']) {
-  process.on(signal, () => server.close(() => { db.close(); process.exit(0); }));
+  process.on(signal, () => { stopTaps(); server.close(() => { db.close(); process.exit(0); }); });
 }

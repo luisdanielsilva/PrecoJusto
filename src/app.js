@@ -77,6 +77,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     // Internal endpoints first: they don't go through the phone identity checks.
     app.use('/api/internal', internalRoutes(db, internalToken));
     app.use(unsubscribeRoutes(db, cookieSecret));
+    app.use(require('./routes/equivalents').equivalentLinkRoutes(db));
     // The basket index is public (#106–#107): aggregated community prices only, no person, no online prices.
     app.get('/api/boost', (req, res) => {
       const { boostStatus } = require('./boost');
@@ -99,6 +100,7 @@ function createApp({ db, cookieSecret = 'dev-only-secret', secureCookies = false
     api.use(requireUser); // every /api route below needs a known user
     api.use(notBanned(db));
     api.use(moderationRoutes(db));
+    api.use(require('./routes/equivalents').equivalentRoutes(db));
     api.use(productRoutes(db, events, { matcherEnabled: matcher.enabled ?? Boolean(process.env.MATCHER_MCP), publicMode }));
     api.use(storeRoutes(db));
     api.use(purchaseRoutes(db, { publicMode }));

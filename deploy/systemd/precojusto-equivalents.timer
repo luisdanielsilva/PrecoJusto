@@ -1,0 +1,10 @@
+[Unit]
+Description=Preços: own-brand equivalents, daily between 10:30 and 11:00
+
+[Timer]
+OnCalendar=*-*-* 10:30:00
+RandomizedDelaySec=1800
+Persistent=true
+
+[Install]
+WantedBy=timers.target
