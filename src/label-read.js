@@ -3,6 +3,7 @@
 // The price check: a match verifies the price (verifyByLabel); a mismatch or an unreadable label blocks the boost cents
 // (see boost.js). The product: what was read, plus the name a person typed, fills only its EMPTY fields (owner,
 // 2026-12-09), and only when the barcode on the label is this product's (or can't be read).
+const { badSize } = require('../public/js/unit-price.mjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { z } = require('zod');
@@ -54,7 +55,7 @@ function readProduct(r) {
     ean: code && code.ok ? code.ean : null,
     name: clip(r && r.name, 120),
     brand: clip(r && r.brand, 60),
-    quantity: clip(r && r.quantity, 30),
+    quantity: r && badSize(r.quantity) ? null : clip(r && r.quantity, 30),
     category: r && GROUP_NAMES.includes(r.category) ? r.category : null,
   };
 }

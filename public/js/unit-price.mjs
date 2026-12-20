@@ -49,6 +49,14 @@ export function parseQuantity(quantity, name = '') {
 }
 
 // Cents per kg / litre / unit, or null. Not shown for a single unit sold as "1": that's just the price.
+// A size with the letter O where a digit belongs ("O,75", "1O0 g", "0,7O L") is not valid (owner, 2026-12-13): it is
+// refused when typed and dropped when it comes from a label read or Open Food Facts. An O inside a word ("10 rolos",
+// "12 oz") is fine.
+const BAD_O = /[oO](?=[.,]\d)|(?<=\d[.,]?)[oO](?![\p{L}])|(?<![\p{L}])[oO](?=\d)/u;
+export function badSize(s) {
+  return typeof s === 'string' && BAD_O.test(s);
+}
+
 export function unitPrice(priceCents, q) {
   if (!q || !(q.amount > 0) || !Number.isInteger(priceCents)) return null;
   if (q.kind === 'un' && q.amount < 2) return null;

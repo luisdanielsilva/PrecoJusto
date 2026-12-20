@@ -24,6 +24,7 @@ const groupOf = (tags) => {
 const USER_AGENT = `PrecoJusto/${version} (https://github.com/luisdanielsilva/PrecoJusto)`;
 const RETRY_NOT_FOUND_DAYS = 30;
 
+const { badSize } = require('../public/js/unit-price.mjs');
 const clean = (s) => (typeof s === 'string' && s.trim() ? s.trim() : null);
 
 // OFF product JSON → our columns.
@@ -33,7 +34,7 @@ function toFields(p = {}) {
   return {
     name: clean(p.product_name_pt) || clean(p.product_name) || clean(p.generic_name_pt),
     brand: clean(p.brands) ? p.brands.split(',')[0].trim() : null,
-    quantity: clean(p.quantity),
+    quantity: badSize(p.quantity) ? null : clean(p.quantity),
     category: categories ? categories.split(',').map((c) => c.trim()).filter(Boolean).pop() : null,
     category_group: groupOf(p.categories_tags),
     image_url: clean(p.image_front_url) || clean(p.image_url),
