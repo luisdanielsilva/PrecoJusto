@@ -1,4 +1,6 @@
 // Scanning and reading products.
+const { badSize } = require('../../public/js/unit-price.mjs');
+const SIZE_O_MESSAGE = 'No tamanho, escreve o algarismo 0 (zero), não a letra O.';
 const express = require('express');
 const { normalise } = require('../barcode');
 const { needsLookup } = require('../off');
@@ -32,7 +34,7 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
       const text = (x, max) => (typeof x === 'string' && x.trim().length >= 2 ? x.trim().replace(/\s+/g, ' ').slice(0, max) : null);
       const { describeProduct } = require('../label-read');
       const { GROUP_NAMES } = require('../off');
-      describeProduct(db, v.ean, { name: text(hint.name, 120), brand: text(hint.brand, 60), quantity: text(hint.quantity, 30),
+      describeProduct(db, v.ean, { name: text(hint.name, 120), brand: text(hint.brand, 60), quantity: badSize(hint.quantity) ? null : text(hint.quantity, 30),
         category: GROUP_NAMES.includes(hint.category) ? hint.category : null });
       Object.assign(product, byEan.get(v.ean));
     }
@@ -55,6 +57,7 @@ function productRoutes(db, events, { matcherEnabled = false, publicMode = false 
     if (!name || name.length < 2 || name.length > 120) {
       return res.status(400).json({ error: 'bad_name', message: 'O nome deve ter entre 2 e 120 caracteres.' });
     }
+    if (badSize(req.body.quantity)) return res.status(400).json({ error: 'bad_size', message: SIZE_O_MESSAGE });
     db.prepare(`UPDATE products SET name = ?, name_source = 'user',
       brand = COALESCE(?, brand), quantity = COALESCE(?, quantity) WHERE ean = ?`)
       .run(name, text(req.body.brand, 60), text(req.body.quantity, 30), req.params.ean);

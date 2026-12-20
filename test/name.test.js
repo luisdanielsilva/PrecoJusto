@@ -42,3 +42,28 @@ test('naming an unknown barcode is 404; it needs a known user', async (t) => {
   assert.strictEqual((await post('/api/product/5601234567892/name', { name: 'X y' }, H)).status, 404);
   assert.strictEqual((await post('/api/product/5000112637922/name', { name: 'X y' })).status, 401);
 });
+
+test('a typed size with the letter O instead of zero is refused, in pt-PT, and nothing is saved', async (t) => {
+  const { post, get } = await setup(t);
+  const res = await post('/api/product/5000112637922/name', { name: 'Vinho branco', quantity: 'O,75' }, H);
+  assert.strictEqual(res.status, 400);
+  const body = await res.json();
+  assert.strictEqual(body.error, 'bad_size');
+  assert.match(body.message, /algarismo 0 \(zero\), não a letra O/);
+  const ok = await post('/api/product/5000112637922/name', { name: 'Vinho branco', quantity: '0,75 L' }, H);
+  assert.strictEqual((await ok.json()).product.quantity, '0,75 L');
+});
+
+test('a size with the letter O from Open Food Facts is dropped', () => {
+  const { toFields } = require('../src/off');
+  assert.strictEqual(toFields({ product_name: 'Vinho', quantity: 'O,75 L' }).quantity, null);
+  assert.strictEqual(toFields({ product_name: 'Vinho', quantity: '75 cl' }).quantity, '75 cl');
+});
+
+test('a size with the letter O read from a shelf label is dropped; the rest of the label still fills the product', async (t) => {
+  const { post } = await startApp(t, { users: [{ name: 'Ana', login: 'a@x' }] });
+  const res = await post('/api/scan', { code: '5000112637922', label: { name: 'Vinho branco', quantity: 'O,75' } }, H);
+  const { product } = await res.json();
+  assert.strictEqual(product.name, 'Vinho branco');
+  assert.strictEqual(product.quantity, null);
+});

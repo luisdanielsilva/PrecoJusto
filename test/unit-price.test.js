@@ -49,3 +49,9 @@ test('a price against your earlier ones', async () => {
   assert.strictEqual(compareToHistory(229, h).lowest.price_cents, 249);
 });
 
+
+test('a size with the letter O where a digit belongs is not valid; an O inside a word is', async () => {
+  const { badSize } = await up();
+  for (const s of ['O,75', 'o.5 kg', '1O0 g', '0,7O L', 'O.75L']) assert.strictEqual(badSize(s), true, s);
+  for (const s of ['0,75 L', '10 rolos', '12 oz', '6 x 1 L', '10 caps', 'Pack 2', '1 lote', '', null]) assert.strictEqual(badSize(s), false, String(s));
+});
