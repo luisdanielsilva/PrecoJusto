@@ -58,3 +58,38 @@ test('the current store is forgotten after a shopping trip (3 hours)', async (t)
   assert.strictEqual(loadHere(1000).store_id, 'cont');
   assert.strictEqual(loadHere(HERE_HOURS * 3600 * 1000 + 1), null);
 });
+
+// The 2026-12-18 case: an Aldi and a Lidl 581 m apart (Avenida Dom João II / Avenida Robert Smith, Braga).
+const ALDI = { id: 'aldi', lat: 41.5476059, lon: -8.3978738 };
+const LIDL = { id: 'lidl', lat: 41.5476059, lon: -8.3978738 + 581 / (111320 * Math.cos((41.5476059 * Math.PI) / 180)) };
+const pair = [ALDI, LIDL];
+const toward = (m) => ({ lat: ALDI.lat, lon: ALDI.lon + m / (111320 * Math.cos((ALDI.lat * Math.PI) / 180)), accuracy: 10 });
+
+test('the current store is dropped when it is out of reach and another store is within reach, even close to where it was set', async () => {
+  const { decideStore } = await here();
+  const set = decideStore({ here: null, pos: toward(190), stores: pair, now: 1 }); // the Aldi, found 190 m from it
+  assert.strictEqual(set.store_id, 'aldi');
+  const atLidl = decideStore({ here: set.here, pos: toward(470), stores: pair, now: 2 }); // 280 m on: within MOVED_M
+  assert.strictEqual(atLidl.source, 'gps');
+  assert.strictEqual(atLidl.store_id, 'lidl');
+  assert.strictEqual(atLidl.inside, true);
+});
+
+test('a store picked by hand is dropped the same way once you are at another store', async () => {
+  const { decideStore } = await here();
+  const d = decideStore({ here: { store_id: 'aldi', lat: null, lon: null, at: 0 }, pos: toward(560), stores: pair, now: 1 });
+  assert.strictEqual(d.store_id, 'lidl');
+});
+
+test('out of reach of the current store with no other store near: kept, but a price is not marked as saved inside it', async () => {
+  const { decideStore } = await here();
+  const set = decideStore({ here: null, pos: toward(0), stores: pair, now: 1 });
+  assert.strictEqual(set.inside, true);
+  const car = decideStore({ here: set.here, pos: toward(250), stores: pair, now: 2 }); // the car park, between the two
+  assert.strictEqual(car.source, 'kept');
+  assert.strictEqual(car.store_id, 'aldi');
+  assert.strictEqual(car.inside, false);
+  const vague = decideStore({ here: set.here, pos: { ...toward(0), accuracy: 500 }, stores: pair, now: 3 });
+  assert.strictEqual(vague.store_id, 'aldi');
+  assert.strictEqual(vague.inside, false, 'an approximate fix never marks inside');
+});

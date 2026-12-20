@@ -10,7 +10,7 @@ import { capturePhoto, uploadPhoto } from '../photo-capture.mjs';
 import { takeLabel } from './label.mjs';
 import { readPosition, locationBlocked, forgetRefusal, locationExplained, markExplained } from '../geo.mjs';
 import { parseQuantity, unitPrice, formatUnitPrice, compareToHistory } from '../unit-price.mjs';
-import { loadHere, saveHere, decideStore, chooseHere, PRECISE_M, NEAR_M } from '../here.mjs';
+import { loadHere, saveHere, decideStore, chooseHere, NEAR_M } from '../here.mjs';
 
 export function newClientId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -120,14 +120,13 @@ export async function priceView(el, ean) {
     nearNote.innerHTML = html;
     nearNote.querySelector('.change-store')?.addEventListener('click', () => { nearNote.hidden = true; form.querySelector('.store-button').click(); });
   };
-  const precise = (pos) => pos && (pos.accuracy == null || pos.accuracy <= PRECISE_M);
   const applyDecision = (pos, picker) => {
     const d = decideStore({ here: loadHere(), pos, stores: picker.stores });
     if (d.here) saveHere(d.here);
     nearStoreId = null;
     if (d.store_id) {
       picker.set(d.store_id);
-      if (precise(pos)) nearStoreId = d.store_id;
+      if (d.inside) nearStoreId = d.store_id;
       const s = picker.stores.find((x) => x.id === d.store_id);
       showNote(`Estás no ${esc(s ? s.name : 'mesmo sítio')}? <button type="button" class="link change-store">Mudar</button>`);
     } else if (d.source === 'none' || d.source === 'kept') {
