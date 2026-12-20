@@ -317,8 +317,11 @@ exists now, see [`CLAUDE.md`](CLAUDE.md) → *Layout*, the routes in
 ### Will the chains allow it?
 
 *Result (#24–#26): Continente blocks automated requests with a bot
-challenge, and we never try to get past it. Pingo Doce answers, and a
-daily probe keeps checking. Writing up the result is #27.*
+challenge, and we never try to get past it. Pingo Doce answers: the
+daily probe read its product page on 16 of 16 days (2026-12-04 to
+2026-12-19), never blocked, the price read every time (#26, #27 closed
+2026-12-20). Using it still needs the matcher (#23) and the legal check
+before online prices are shown (#67). The probe keeps running.*
 
 Cesta being locked out of Continente is a warning that Continente may
 block our server too. That's why the first steps after the shopping
@@ -339,7 +342,7 @@ get their detail when we reach them.
 |---|---|---|---|
 | **M0** Foundations | 001–007 | A "hello" page opens on both iPhones; the service survives a reboot; a backup restores; CI runs the tests | Built. **#7 CI** needs a GitHub token with `workflow` scope (the workflow is kept in `docs/ci/`) |
 | **M1** First shopping trip | 008–022 | Both of you scanned 20+ products in real shops, with offline saves, and nothing was lost | Built. iPhone checks open: #8, #13, #14, #19, #20, #22. #15 (Open Food Facts) closed 2026-12-13 |
-| **M2** Risk tests (go/no-go) | 023–027 | The new MCP, Continente (3 days + rate limit) and Pingo Doce are tested and the plan adjusted | **#23** price MCP not chosen (blocked). Continente: never read. Pingo Doce: answers (#26). Write-up: #27 |
+| **M2** Risk tests (go/no-go) | 023–027 | The new MCP, Continente (3 days + rate limit) and Pingo Doce are tested and the plan adjusted | **#23** price MCP not chosen (blocked). Continente: never read. Pingo Doce: read 16/16 days, never blocked (#26, #27 closed 2026-12-20) |
 | **M3** Product screen | 028–029 | Photo, details and your paid history on the product screen | Done |
 | **M4** Matching | 030–037 | 10 kitchen products matched with no multipack mistakes | Built; waits on #23 (#32, #33, #34, #37) |
 | **M5** Daily price tracker | 038–046 | A week of daily online prices with no gaps | Built and running daily, but idle: nothing matched yet (#39, #45, #46) |
@@ -587,8 +590,6 @@ now" (question 4, #95).
   on real photos (`node scripts/photo-dupes.js`).
 
 **Technical points for whoever continues**
-- Write up the Pingo Doce probe result and adjust the plan (#26, #27).
-  `logs/probes.log` on the server has a price read every day.
 - The privacy page names the services in use. If `AI_PROVIDER` changes, update the "Serviços que usamos" line of
   `public/privacidade.html`.
 - The label reader sometimes misses the VAT-inclusive price on
