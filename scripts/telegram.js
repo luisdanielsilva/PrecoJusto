@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Owner tool for the new-product Telegram bot.
 //   node scripts/telegram.js chats   — after you send any message to the bot: lists the chats it sees, with their ids
-//                                      (put yours in .env as TELEGRAM_CHAT_ID). Needs TELEGRAM_BOT_TOKEN.
+//                                      (put yours in .env as TELEGRAM_CHAT_ID). Needs TELEGRAM_BOT_TOKEN. While the app
+//                                      runs with TELEGRAM_* set it reads the updates itself (own-brand pair buttons), so
+//                                      this sees nothing: look for "telegram: a message in chat" in its log instead.
 //   node scripts/telegram.js test    — sends a test message to TELEGRAM_CHAT_ID.
 //   node scripts/telegram.js webhook — sends a test message to GROKBOT_WEBHOOK_URL (event "test").
 const { telegramConfig, sendTelegram, webhookConfig, sendWebhook } = require('../src/telegram');

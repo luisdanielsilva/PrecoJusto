@@ -19,16 +19,25 @@ function telegramConfig(env = process.env) {
   return token && chatId ? { token, chatId } : null;
 }
 
-async function sendTelegram({ token, chatId }, html, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
-  const res = await fetchImpl(`https://api.telegram.org/bot${token}/sendMessage`, {
+// Any Bot API method → its `result`; throws on an error answer.
+async function telegramApi({ token }, method, params, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+  const res = await fetchImpl(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text: html, parse_mode: 'HTML', disable_web_page_preview: true }),
+    body: JSON.stringify(params),
     signal: AbortSignal.timeout(timeoutMs),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || body.ok === false) throw new Error(`telegram ${res.status}: ${body.description || 'error'}`);
   return body;
+}
+
+// `buttons`: rows of { text, callback_data } (the own-brand pairs' Aprovar / Rejeitar).
+async function sendTelegram(config, html, { fetchImpl = fetch, timeoutMs = 10000, buttons = null } = {}) {
+  return telegramApi(config, 'sendMessage', {
+    chat_id: config.chatId, text: html, parse_mode: 'HTML', disable_web_page_preview: true,
+    ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
+  }, { fetchImpl, timeoutMs });
 }
 
 function webhookConfig(env = process.env) {
@@ -37,10 +46,11 @@ function webhookConfig(env = process.env) {
   return /^https?:\/\//.test(url) ? { url, auth } : null;
 }
 
-async function sendWebhook({ url, auth }, event, message, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+// `extra`: more fields for the receiver (the own-brand pairs' approve_url / reject_url).
+async function sendWebhook({ url, auth }, event, message, { fetchImpl = fetch, timeoutMs = 10000, extra = {} } = {}) {
   const headers = { 'content-type': 'application/json' };
   if (auth) headers.authorization = auth;
-  const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify({ event, message }), signal: AbortSignal.timeout(timeoutMs) });
+  const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify({ event, message, ...extra }), signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`webhook ${res.status}`);
 }
 
@@ -97,4 +107,4 @@ function attachNotifications(events, db, { config = telegramConfig(), webhook = 
   return true;
 }
 
-module.exports = { attachNotifications, attachTelegram: attachNotifications, telegramConfig, sendTelegram, webhookConfig, sendWebhook, plain, newProductMessage, newUserMessage };
+module.exports = { attachNotifications, attachTelegram: attachNotifications, telegramConfig, telegramApi, sendTelegram, esc, euros, webhookConfig, sendWebhook, plain, newProductMessage, newUserMessage };

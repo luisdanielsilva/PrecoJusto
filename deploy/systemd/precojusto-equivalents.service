@@ -1,0 +1,8 @@
+[Unit]
+OnFailure=precojusto-alert@%n.service
+Description=Preços: AI proposes own-brand equivalents for the owner to approve
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/precojusto
+ExecStart=/usr/bin/node --env-file-if-exists=.env scripts/equivalents.js

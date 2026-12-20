@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 
-const JOBS = ['tracker', 'matcher', 'weekly-email', 'drop-email', 'stores'];
+const JOBS = ['tracker', 'matcher', 'weekly-email', 'drop-email', 'stores', 'equivalents'];
 
 function healthDetails(db, { now = new Date(), backupDir = process.env.BACKUP_DIR || path.join(os.homedir(), 'backups', 'precojusto') } = {}) {
   const count = (sql, ...a) => db.prepare(sql).pluck().get(...a);

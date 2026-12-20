@@ -2,7 +2,7 @@ import { api } from '../api.mjs';
 import { esc } from './product.mjs';
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : 'nunca');
-const JOB_NAMES = { tracker: 'Preços online (diário)', matcher: 'Procura de produtos', 'weekly-email': 'Email semanal', 'drop-email': 'Email de baixas', stores: 'Lojas (semanal)' };
+const JOB_NAMES = { tracker: 'Preços online (diário)', matcher: 'Procura de produtos', 'weekly-email': 'Email semanal', 'drop-email': 'Email de baixas', stores: 'Lojas (semanal)', equivalents: 'Equivalentes de marca própria (diário)' };
 
 export async function statusView(el) {
   el.innerHTML = '<section class="card"><h2>Estado</h2><p class="muted">A carregar…</p></section>';
